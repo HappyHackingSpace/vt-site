@@ -1,0 +1,94 @@
+"""Checks that the site still shows every template field that it documents (docs/SCHEMA.md).
+
+Run from the repository root with Python 3.12 or newer: python3 -m unittest discover tests
+"""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import build
+
+
+def template():
+    """A template in which each value names its field."""
+    return {
+        'id': 'vt-2025-1', 'category': 'f-category', 'added_date': '2026-01-02T00:00:00Z',
+        'info': {
+            'name': 'f-name', 'description': 'f-description', 'author': 'f-author', 'type': 'CVE',
+            'targets': ['f-target'], 'tags': ['f-tag'], 'cve': 'CVE-2025-1', 'difficulty': 'Easy',
+            'cvss': {'score': 9.8, 'severity': 'critical', 'metrics': 'f-metrics'},
+            'affected_versions': ['f-affected'], 'fixed_version': 'f-fixed', 'references': ['https://f-reference.test'],
+        },
+        'technical': 'f-technical', 'impact': 'f-impact', 'remediation': ['f-remediation'],
+        'post-install': ['f-post-install'], 'poc': {'nuclei': ['f-nuclei.yaml'], 'manual': ['1. f-step']},
+        'providers': {'docker-compose': {'path': 'docker-compose.yaml'}},
+        'vulnerabilities': [{
+            'id': 'f-id', 'name': 'f-finding', 'cwe': 'CWE-89', 'description': 'f-detail', 'method': 'PATCH', 'endpoint': '/f-endpoint',
+            'param': 'f-param', 'location': 'cookie', 'auth_required': True, 'precondition': 'f-precondition', 'chain': ['f-chain'],
+            'request': 'GET /f-request HTTP/1.1', 'response': 'f-response', 'highlight': 'f-highlight',
+            'payloads': [{'name': 'f-payload', 'value': 'f-value', 'note': 'f-hint'}],
+            'indicators': {'success': ['f-success'], 'failure': ['f-failure']}, 'note': 'f-note',
+        }],
+    }
+
+
+class TemplateContract(unittest.TestCase):
+    def test_page_shows_every_field(self):
+        page = build.render_detail(template())
+        for text in ('f-category f-name f-description f-author f-target f-tag CVE-2025-1 CWE-89 Easy 9.8 CRITICAL '
+                     'f-metrics f-affected f-fixed f-reference f-technical f-impact f-remediation f-post-install '
+                     'f-nuclei.yaml f-step (cookie) f-finding f-detail PATCH /f-endpoint f-param f-precondition f-chain f-request '
+                     'f-response f-highlight f-payload f-value f-hint f-success f-failure f-note').split():
+            with self.subTest(text):
+                self.assertIn(text, page)
+        self.assertIn('auth required', page)
+
+    def test_one_finding_without_a_list(self):
+        t = template()
+        t['vulnerabilities'] = t['vulnerabilities'][0]
+        self.assertIn('/f-endpoint', build.render_detail(t))
+
+    def test_both_forms_of_authentication(self):
+        for form in ({'auth_required': False}, {'authentication': {'required': False, 'type': 'none'}}):
+            with self.subTest(form):
+                t = template()
+                del t['vulnerabilities'][0]['auth_required']
+                t['vulnerabilities'][0].update(form)
+                self.assertIn('unauthenticated', build.render_detail(t))
+
+    def test_manual_steps_are_a_list(self):
+        self.assertIn('<li>f-step</li>', build.render_detail(template()))
+
+    def test_negative_control(self):
+        t = template()
+        self.assertNotIn('Negative control', build.render_detail(t))
+        t['vulnerabilities'].append({'id': 'safe', 'name': 'f-safe', 'cwe': 'CWE-564', 'vulnerable': False})
+        self.assertIn('Negative control', build.render_detail(t))
+        self.assertEqual(build.lab_catalog([t])[0]['cwe'], 'CWE-89')
+
+    def test_cwe_of_findings_and_of_older_templates(self):
+        t = template()
+        t['vulnerabilities'] += [{'cwe': 'CWE-79'}, {'cwe': 'CWE-89'}]
+        self.assertEqual(build.cwes_of(t), ['CWE-89', 'CWE-79'])
+        page = build.render_detail(t)
+        for n in ('89', '79'):
+            self.assertIn(f'cwe.mitre.org/data/definitions/{n}.html', page)
+        self.assertEqual(build.cwes_of({'info': {'cwe': 'CWE-22'}, 'vulnerabilities': {'param': 'a'}}), ['CWE-22'])
+        self.assertEqual(build.cwes_of({'info': {}}), [])
+
+    def test_related_labs_share_a_cwe(self):
+        ts = []
+        for i in range(9):
+            ts.append({**template(), 'id': f'vt-{i}', 'info': {'targets': [f't{i}']}, 'vulnerabilities': [{'cwe': f'CWE-{i}'}]})
+        ts[8]['vulnerabilities'][0]['cwe'] = 'CWE-3'
+        self.assertEqual([x['id'] for x in build.related_index(ts)['vt-3']], ['vt-8'])
+
+    def test_catalog_record(self):
+        record = build.lab_catalog([template()])[0]
+        self.assertEqual(set(record), {'id', 'vt_id', 'url', 'name', 'type', 'cve', 'cwe', 'severity', 'cvss',
+                                       'difficulty', 'targets', 'tags', 'added', 'summary', 'run'})
+
+
+if __name__ == '__main__':
+    unittest.main()

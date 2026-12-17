@@ -53,6 +53,19 @@ NEW_DAYS = 30   # "New" badge window, relative to the build date (CI rebuilds on
 BUILD_DATE = __import__('datetime').date.today()
 ISSUES = 'https://github.com/HappyHackingSpace/vt-templates/issues/new'
 
+STEP_NO = r'^\s*\d+[.)]\s*'   # the list numbers the steps, so a number in the text is dropped
+
+def findings_of(t):
+    """The findings of a lab. Older templates hold a single finding without a list."""
+    v = t.get('vulnerabilities')
+    return [x for x in (v if isinstance(v, list) else [v]) if isinstance(x, dict)]
+
+def cwes_of(t):
+    """Each CWE of the lab once. A negative control is not a flaw, so its CWE does not count.
+    Older templates have one CWE in info."""
+    found = [str(v['cwe']) for v in findings_of(t) if v.get('cwe') and v.get('vulnerable') is not False]
+    return list(dict.fromkeys(found)) or ([str(t['info']['cwe'])] if t.get('info', {}).get('cwe') else [])
+
 def newest_first(ts):
     return sorted(ts, key=lambda x: str(x.get('added_date') or ''), reverse=True)
 
@@ -71,7 +84,7 @@ def related_index(ts, k=3):
         info = t.get('info', {})
         return {('t', x.lower()) for x in (info.get('targets') or [])} | \
                {('g', x.lower()) for x in (info.get('tags') or []) if not idlike.match(x.lower())} | \
-               ({('c', str(info['cwe']).upper())} if info.get('cwe') else set())
+               {('c', x.upper()) for x in cwes_of(t)}
     sigs = {t['id']: sig(t) for t in ts}
     df = {}
     for s in sigs.values():
@@ -146,7 +159,7 @@ def lab_jsonld(t, url, ogimg, desc):
         about.append({'@type': 'Thing', 'name': info['cve'], 'sameAs': f"https://nvd.nist.gov/vuln/detail/{info['cve']}"})
     if info.get('ghsa'):
         about.append({'@type': 'Thing', 'name': info['ghsa'], 'sameAs': f"https://github.com/advisories/{info['ghsa']}"})
-    for n in re.findall(r'CWE-(\d+)', str(info.get('cwe') or '')):
+    for n in re.findall(r'CWE-(\d+)', ' '.join(cwes_of(t))):
         about.append({'@type': 'Thing', 'name': f'CWE-{n}', 'sameAs': f'https://cwe.mitre.org/data/definitions/{n}.html'})
     author = str(info.get('author') or '')
     art = {'@type': 'TechArticle', '@id': url + '#article', 'headline': str(info.get('name') or did)[:110],
@@ -417,7 +430,7 @@ def render_detail(t, related=(), newer=None, older=None):
     if cve: srow('CVE', f'<a href="https://nvd.nist.gov/vuln/detail/{e(cve)}">{e(cve)}</a>')
     if info.get('ghsa'): srow('GHSA', e(info['ghsa']))
     if info.get('ghsl'): srow('GHSL', e(info['ghsl']))
-    if info.get('cwe'): srow('CWE', e(info['cwe']))
+    srow('CWE', e(', '.join(cwes_of(t))))
     if cvss.get('score') not in (None, '') or sev:
         srow('CVSS v3.1', e(f"{cvss.get('score','')} {sev}".strip()) + metrics(cvss.get('metrics', '')))
     c4 = info.get('cvss_v4') or {}
@@ -450,19 +463,18 @@ def render_detail(t, related=(), newer=None, older=None):
     if t.get('technical'): secs.append(('technical', 'Technical detail', mll(t['technical'])))
     if t.get('impact'): secs.append(('impact', 'Impact', prose(t['impact'])))
 
-    vuln = t.get('vulnerabilities')
-    vulns = vuln if isinstance(vuln, list) else ([vuln] if isinstance(vuln, dict) else [])
+    vulns = findings_of(t)
     nuclei = nuclei_of(t); poc = t.get('poc') or {}
     if vulns or nuclei or poc:
         body = ''
         for vb in vulns:
-            if not isinstance(vb, dict): continue
             if vb.get('name'): body += f'<h3 class="vln">{e(vb["name"])}</h3>'
             if vb.get('description'): body += prose(vb['description'])
             mparts = []
             if vb.get('method'): mparts.append(f'<span class="m-method">{e(vb["method"])}</span>')
             if vb.get('endpoint'): mparts.append(f'<span class="m-path">{e(vb["endpoint"])}</span>')
-            if vb.get('param'): mparts.append(f'<span class="m-param">param=<b>{e(str(vb["param"]))}</b></span>')
+            if vb.get('param'): mparts.append(f'<span class="m-param">param=<b>{e(str(vb["param"]))}</b>{e(f" ({vb['location']})") if vb.get("location") else ""}</span>')
+            if vb.get('cwe'): mparts.append(f'<span class="m-param">{e(vb["cwe"])}</span>')
             auth = vb.get('authentication') or {}
             authtxt = ''
             if auth:
@@ -473,6 +485,7 @@ def render_detail(t, related=(), newer=None, older=None):
                 mparts.append(f'<span class="{"m-unauth" if authtxt == "unauthenticated" else "m-auth"}">{e(authtxt)}</span>')
             if mparts:
                 body += '<p class="metaline">' + ''.join(mparts) + '</p>'   # spacing separates the parts
+            if vb.get('vulnerable') is False: body += '<p class="note">Negative control: this place is not vulnerable. A tool that reports it is wrong.</p>'
             if vb.get('precondition'): body += f'<p class="note">Precondition: {e(vb["precondition"])}</p>'
             if vb.get('headers'):
                 hh = vb['headers']
@@ -493,7 +506,7 @@ def render_detail(t, related=(), newer=None, older=None):
                     hs = str(hh)
                 body += f'<div class="io"><span class="lbl">HEADERS</span><pre class="code">{_hl_body(hs)}</pre></div>'
             if vb.get('chain'):
-                items = ''.join(f'<li>{e(re.sub(r"^\\s*\\d+[.)]\\s*", "", str(s)))}</li>' for s in vb['chain'])
+                items = ''.join(f'<li>{e(re.sub(STEP_NO, "", str(s)))}</li>' for s in vb['chain'])
                 body += f'<div class="io"><span class="lbl">EXPLOITATION STEPS</span><ol class="steps">{items}</ol></div>'
             if vb.get('request'): body += f'<div class="io"><span class="lbl">REQUEST</span><pre class="code">{hl_http(vb["request"].rstrip())}</pre></div>'
             if vb.get('response'): body += f'<div class="io"><span class="lbl">RESPONSE</span><pre class="code">{hl_http(vb["response"].rstrip())}</pre></div>'
@@ -518,6 +531,10 @@ def render_detail(t, related=(), newer=None, older=None):
         if nuclei: body += f'<p class="nucline">Nuclei detection: <code class="nuc">{e(", ".join(nuclei))}</code></p>'
         for pk, pvv in poc.items():
             if pk == 'nuclei': continue
+            if pk == 'manual' and isinstance(pvv, list):
+                items = ''.join(f'<li>{e(re.sub(STEP_NO, "", str(s)))}</li>' for s in pvv)
+                body += f'<div class="io"><span class="lbl">MANUAL STEPS</span><ol class="steps">{items}</ol></div>'
+                continue
             body += f'<p class="note">{e(pk)}: {e(pvv if isinstance(pvv, str) else json.dumps(pvv))}</p>'
         if body: secs.append(('poc', 'Exploitation & proof of concept', body))  # e() escapes it once
 
@@ -846,7 +863,7 @@ def lab_catalog(order):
         info = t.get('info', {}); tid = t['id']; did = disp_id(tid); cvss = info.get('cvss') or {}
         rec = {'id': tid, 'vt_id': did, 'url': f'{SITE}/{did}/', 'name': info.get('name', tid),
                'type': info.get('type', 'Lab'), 'cve': info.get('cve') or None, 'ghsa': info.get('ghsa') or None,
-               'cwe': info.get('cwe') or None, 'severity': sev_of(t) or None, 'cvss': cvss.get('score'),
+               'cwe': ', '.join(cwes_of(t)) or None, 'severity': sev_of(t) or None, 'cvss': cvss.get('score'),
                'difficulty': info.get('difficulty') or None, 'targets': info.get('targets') or [],
                'tags': info.get('tags') or [], 'added': iso_date(t.get('added_date')) or None,
                'summary': meta_desc(info.get('description'), 300), 'run': f'vt start --id {tid}'}

@@ -18,45 +18,48 @@ renders all of it. New templates should populate as much as applies.
 | `info.type` | string | CVE / Benchmark / Lab / GHSA / GHSL |
 | `info.affected_versions` | []string | |
 | `info.fixed_version` | string | single string in the struct |
-| `info.cwe` | string | |
 | `info.cvss.score` | string | struct type is **string** |
+| `info.cvss.severity` | string | |
 | `info.cvss.metrics` | string | vector |
+| `info.cve`, `info.difficulty` | string | |
 | `info.tags` | []string | |
 | `info.references` | []string | |
-| `poc` | map | free map (e.g. `{nuclei: [file]}`) |
+| `vulnerabilities[]` | list | `id`, `name`, `cwe`, `method`, `endpoint`, `param`, `location`, `auth_required`, `vulnerable`. A value of the wrong type never hides the lab |
+| `poc` | map | lists: `nuclei`, `manual`, `semgrep`, `bambda` |
 | `remediation` | []string | |
 | `providers.<name>.path` | string | compose path |
-| `providers.<name>.image` | string | optional |
-| `providers.<name>.ports` | []int | optional |
 | `post-install` | []string | |
 
-> Note: `info.cvss.severity` is **not** in the Go struct (CLI derives/ignores it),
-> but `templates.json` and the site use it. Keep writing `severity` for the site.
+`vt-templates/.assets/check_templates.py` is the strict check of both layers. It also says which fields a
+template type needs. The site still reads the fields of older templates: `info.cwe`, a single finding
+without a list, `authentication`, `remedy`, `owasp`, `metadata`.
 
 ## 2. Enrichment (site / detection / docs — rendered by the redesign)
 
-Top-level: `category` (dir), `added_date` (git), `technical`, `impact`,
-`remedy` (alias of remediation), `vulnerabilities` (list|dict), `owasp`,
-`disclosure_timeline`, `metadata`.
+Top-level: `category` (dir), `added_date` (git), `technical`, `impact`, `disclosure_timeline`.
 
-`info.*` extras: `difficulty` (Easy/Medium/Hard), `cve`, `patched_versions` ([]),
+`info.*` extras: `patched_versions` ([]),
 `simulated` (bool), `cvss_v4.{score,severity,metrics}`, `ghsa`, `ghsl`.
 
-`vulnerabilities[]` item: `id`, `name`, `description`, `endpoint`, `method`,
-`param`, `authentication.{type,required}` | `auth_required`, `precondition`,
-`headers`, `chain` (→ **exploitation steps**), `request`, `response`,
-`highlight`, `payloads[].{name,value,note}`, `payload_details`,
-`indicators.{success[],failure[]}`, `note`.
+`vulnerabilities[]` item, one per flaw:
+
+- `cwe`: the CWE of this flaw. The lab has no CWE of its own. The site lists each CWE once.
+- `location`: where `param` is: `query`, `body`, `header`, `cookie` or `path`.
+- `auth_required`: true when the request needs a session.
+- `vulnerable: false`: a negative control, a place that is not vulnerable. The page marks it.
+- Only for the page: `description`, `precondition`, `headers`, `chain` (the exploitation steps), `request`,
+  `response`, `highlight`, `payloads[].{name,value,note}`, `payload_details`,
+  `indicators.{success[],failure[]}`, `note`.
 
 ## 3. Rendering map (redesign detail page)
 
 - **Spec rail:** type, difficulty, simulated, cve, ghsa, ghsl, cwe, cvss v3.1 (+vector),
-  cvss v4 (+vector), affected, fixed, patched, owasp, targets, author, added,
-  category, lab provider (+image/ports).
+  cvss v4 (+vector), affected, fixed, patched, targets, author, added,
+  category, lab provider.
 - **Sections (in order):** Summary → Technical detail → Impact →
   Exploitation & proof of concept (per vuln: meta, precondition, headers,
   **exploitation steps**, request, response, highlight, payloads, indicators, note;
-  then nuclei) → Disclosure timeline → Remediation → Lab setup notes → Metadata →
+  then nuclei and the manual steps) → Disclosure timeline → Remediation → Lab setup notes →
   References.
 
 Multi-line `technical`/`impact`/`description` preserve author line structure
