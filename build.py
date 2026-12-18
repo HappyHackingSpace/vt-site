@@ -1052,7 +1052,7 @@ def main():
             aliases += 1
         if og:
             info = t.get('info', {})
-            og.render_lab(did, tid, info.get('name', tid), sev_of(t), os.path.join(DIST, 'og', f'{tid}.png'))
+            og.render_lab(did, tid, info.get('name', tid), sev_of(t), os.path.join(DIST, 'og', f'{tid}.png'), info=info)
 
     dates = {f'{SITE}/{disp_id(t["id"])}/': iso_date(t.get('added_date')) for t in ts}
     dates[SITE + '/'] = max(d for d in dates.values() if d) if any(dates.values()) else ''
