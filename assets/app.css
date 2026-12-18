@@ -34,7 +34,7 @@
 
   --display: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
   --sans: 'Hanken Grotesk', system-ui, sans-serif;
-  --read: 'Exo 2', 'Hanken Grotesk', system-ui, sans-serif;   /* long text on a lab page */
+  --read: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;   /* long text on a lab page */
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --maxw: 73.75rem;
   --pad: clamp(1rem, 3.2vw, 2.5rem);
@@ -314,6 +314,8 @@ ul.plain li { margin: .3rem 0; }
 .spec .srow dt { color: var(--faint); font-size: .85rem; }
 .spec .srow dd { margin: 0; color: var(--bright); font-family: var(--mono); font-size: .8rem; text-align: right; overflow-wrap: anywhere; }
 .spec .srow dd.plain { font-family: var(--sans); font-size: .9rem; }
+.spec .srow.wide { grid-template-columns: 1fr; gap: .3rem; }   /* long values (CVSS vector) get the full width */
+.spec .srow.wide dd { text-align: left; font-size: .74rem; line-height: 1.55; }
 .meta-inline { max-width: 32.5rem; }
 .meta-inline .srow dd { text-align: left; }
 

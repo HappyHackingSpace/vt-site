@@ -302,7 +302,7 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=Exo+2:wght@400..600&family=JetBrains+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=Inter:wght@400..600&family=JetBrains+Mono:wght@400..600&display=swap">
 <link rel="stylesheet" href="{css}?v={css_version}">
 <!--prefs-->{extra}</head>
 <body>
@@ -498,9 +498,10 @@ def render_detail(t, related=(), newer=None, older=None):
 
     # ---- spec rail: every metadata field present ----
     spec = []
-    def srow(k, v, plain=False):
+    def srow(k, v, plain=False, wide=False):
         if v in (None, '', [], {}): return
-        spec.append(f'<div class="srow"><dt>{e(k)}</dt><dd class="{"plain" if plain else ""}">{v}</dd></div>')
+        spec.append(f'<div class="srow{" wide" if wide else ""}"><dt>{e(k)}</dt>'
+                    f'<dd class="{"plain" if plain else ""}">{v}</dd></div>')
     def metrics(m): return f'<div class="metrics">{e(m)}</div>' if m else ''
     # Type, difficulty, severity and score are chips in the header: the rail does not repeat them.
     if info.get('simulated'): srow('Simulated', 'yes')
@@ -511,10 +512,10 @@ def render_detail(t, related=(), newer=None, older=None):
     if cvss.get('metrics'):
         vec = str(cvss['metrics'])                       # the vector names its own version: "CVSS:4.0/AV:N/..."
         ver = re.match(r'CVSS:(\d(?:\.\d)?)', vec)
-        srow('CVSS v' + ver.group(1) if ver else 'CVSS', e(vec))
+        srow(('CVSS v' + ver.group(1)) if ver else 'CVSS', e(vec), wide=True)   # the vector is long: give it a full-width row
     c4 = info.get('cvss_v4') or {}
     if c4.get('score') not in (None, ''):
-        srow('CVSS v4', e(f"{c4.get('score','')} {c4.get('severity','')}".strip()) + metrics(c4.get('metrics', '')))
+        srow('CVSS v4', e(f"{c4.get('score','')} {c4.get('severity','')}".strip()) + metrics(c4.get('metrics', '')), wide=True)
     av = info.get('affected_versions')
     if av: srow('Affected', e(', '.join(av) if isinstance(av, list) else av))
     if info.get('fixed_version'): srow('Fixed', e(info['fixed_version']))
