@@ -225,9 +225,11 @@ def _hl_body(body):
     return '\n'.join(out)
 
 def inline(txt):
-    """Escape, then render `backtick` spans as inline code."""
+    """Escape, render `backtick` spans as inline code, and style bare http(s) URLs as code too,
+    so commands and links in prose read as code without needing backticks in the source."""
     t = html.escape(str(txt))
-    return re.sub(r'`([^`]+)`', r'<code class="ic">\1</code>', t)
+    t = re.sub(r'`([^`]+)`', r'<code class="ic">\1</code>', t)
+    return re.sub(r'(?<!ic">)(https?://[^\s<>"]+)', r'<code class="ic">\1</code>', t)
 
 # The mark that starts a list line: "-", "*", "•", "1." or "1)".
 LIST_MARK = re.compile(r'^\s*([-*•]|\d+[.)])\s+')
@@ -502,7 +504,7 @@ def render_detail(t, related=(), newer=None, older=None):
         if v in (None, '', [], {}): return
         spec.append(f'<div class="srow{" wide" if wide else ""}"><dt>{e(k)}</dt>'
                     f'<dd class="{"plain" if plain else ""}">{v}</dd></div>')
-    def metrics(m): return f'<div class="metrics">{e(m)}</div>' if m else ''
+    def metrics(m): return f'<div class="metrics">{e(m).replace("/", "/<wbr>")}</div>' if m else ''
     # Type, difficulty, severity and score are chips in the header: the rail does not repeat them.
     if info.get('simulated'): srow('Simulated', 'yes')
     if cve: srow('CVE', f'<a href="https://nvd.nist.gov/vuln/detail/{e(cve)}">{e(cve)}</a>')
@@ -512,7 +514,7 @@ def render_detail(t, related=(), newer=None, older=None):
     if cvss.get('metrics'):
         vec = str(cvss['metrics'])                       # the vector names its own version: "CVSS:4.0/AV:N/..."
         ver = re.match(r'CVSS:(\d(?:\.\d)?)', vec)
-        srow(('CVSS v' + ver.group(1)) if ver else 'CVSS', e(vec), wide=True)   # the vector is long: give it a full-width row
+        srow(('CVSS v' + ver.group(1)) if ver else 'CVSS', e(vec).replace('/', '/<wbr>'), wide=True)   # full-width row; break only after each "/"
     c4 = info.get('cvss_v4') or {}
     if c4.get('score') not in (None, ''):
         srow('CVSS v4', e(f"{c4.get('score','')} {c4.get('severity','')}".strip()) + metrics(c4.get('metrics', '')), wide=True)
@@ -630,12 +632,12 @@ def render_detail(t, related=(), newer=None, older=None):
 
     rem = t.get('remediation') or t.get('remedy')
     if rem:
-        body = '<ul class="plain">' + ''.join(f'<li>{e(x)}</li>' for x in rem) + '</ul>' if isinstance(rem, list) else mll(rem)
+        body = '<ul class="plain">' + ''.join(f'<li>{inline(x)}</li>' for x in rem) + '</ul>' if isinstance(rem, list) else mll(rem)
         secs.append(('remediation', 'Remediation', body))
 
     pin = t.get('post-install')
     if pin:
-        body = '<ul class="plain">' + ''.join(f'<li>{e(x)}</li>' for x in pin) + '</ul>' if isinstance(pin, list) else mll(pin)
+        body = '<ul class="plain">' + ''.join(f'<li>{inline(x)}</li>' for x in pin) + '</ul>' if isinstance(pin, list) else mll(pin)
         secs.append(('setup', 'Lab setup notes', body))
 
     md = t.get('metadata')
