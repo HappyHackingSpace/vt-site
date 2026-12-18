@@ -392,7 +392,9 @@ footer code { font-family: var(--mono); color: var(--dim); }
 /* publisher: the Happy Hacking Space mark, a slash, then this site */
 .publisher { display: inline-flex; align-items: center; gap: .55rem; white-space: nowrap; }
 .publisher a { display: inline-flex; align-items: center; min-height: 2.75rem; border-radius: .5rem; }
-.pub-hhs img { width: 2.625rem; height: auto; display: block; }
+.hhs { position: relative; display: block; width: 2.625rem; aspect-ratio: 42 / 36; pointer-events: none; }
+.hhs img { width: 100%; height: 100%; object-fit: contain; display: block; transform-origin: 0 0; }
+.hhs-dots { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: #ffd82b; }
 .pub-slash { width: 1.6px; height: 1.55rem; background: var(--faint); opacity: .72; transform: skewX(-21deg); margin: 0 .3rem; }
 
 /* ---------- 404 ---------- */
