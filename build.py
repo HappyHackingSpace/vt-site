@@ -395,12 +395,12 @@ FOOTER = """<footer><div class="wrap">
     </div>
   </div>
   <div class="fbottom">
-    <a class="madeby" href="https://github.com/HappyHackingSpace" target="_blank" rel="noopener">
-      Made with <span class="heart">&#9829;</span> by
-      <img class="hhs-logo" src="https://github.com/HappyHackingSpace.png" alt="" width="18" height="18" loading="lazy">
-      HappyHackingSpace
-    </a>
-    <span class="copyr"><span class="mk mk-sm" aria-hidden="true">{mark}</span>&copy; {year} Vulnerable Target</span>
+    <span class="publisher">
+      <a class="pub-hhs" href="https://happyhacking.space/" target="_blank" rel="noopener" title="Happy Hacking Space"><span class="sr">Published by Happy Hacking Space</span><img src="{root}assets/brand/hhs.svg" alt="" width="42" height="35" loading="lazy"></a>
+      <span class="pub-slash" aria-hidden="true"></span>
+      <a class="brand" href="{root}" aria-label="Vulnerable Target, home"><span class="mk" aria-hidden="true">{mark}</span><span aria-hidden="true">vulnerable<span class="brand-2">target</span></span></a>
+    </span>
+    <span class="copyr">&copy; {year} Vulnerable Target</span>
   </div>
 </div><div class="legal"><p><span class="legal-badge">Authorised use only</span> These environments are intentionally vulnerable. Run them only on your own machine or on systems you have explicit written permission to test. You are solely responsible for how you use them. Never point VT tooling or payloads at systems you do not own or are not authorised to assess.</p></div>
 </footer>
