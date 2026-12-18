@@ -2,8 +2,7 @@
    Identity: a lab registry drawn like a spec sheet. Sections are divided by 1px lines on a fixed frame;
    no cards, shadows or gradients. Accent = deep red (the VT signature), used for IDs, section numbers
    and links. Colour otherwise reserved for severity.
-   Themes: dark (default) and light via html[data-mode]; html[data-contrast] raises contrast in either.
-   Sizes are in rem so the reading-scale setting (html font-size) scales the whole page. */
+   Themes: dark (default) and light via html[data-mode]. */
 
 /* fonts load via <link rel="preconnect"> + <link rel="stylesheet"> in build.py HEAD (non-blocking vs @import) */
 
@@ -63,11 +62,9 @@
   --c-blue: #1D4FB8;
   --c-violet: #7A2FB0;
 }
-:root[data-contrast] { --bg: #000; --surface: #0B0B0B; --surface-2: #141414; --text: #fff; --dim: #fff; --faint: #EEE; --bright: #fff; --line: #999; --line-soft: #777; --edge: #DDD; --dot: transparent; --accent: #FF8C97; }
-:root[data-contrast][data-mode="light"] { --bg: #fff; --surface: #fff; --surface-2: #F2F2F2; --text: #000; --dim: #161616; --faint: #222; --bright: #000; --line: #666; --line-soft: #888; --edge: #333; --accent: #8E0F22; }
 
 * { box-sizing: border-box; }
-html { overflow-x: clip; font-size: calc(100% * var(--reading-scale, 1)); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; background: var(--bg); }
+html { overflow-x: clip; -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; background: var(--bg); }
 body { margin: 0; color: var(--text); font-family: var(--sans); font-size: 1rem; line-height: 1.55; overflow-x: clip; min-height: 100vh; display: flex; flex-direction: column; }
 main { flex: 1; display: flex; flex-direction: column; }   /* a short page keeps its footer at the bottom of the window */
 main > .frame { flex: 1; width: 100%; box-sizing: border-box; }   /* and its side lines reach the footer */
@@ -121,16 +118,6 @@ html.js .ibtn.needs-js { display: inline-flex !important; }
 .ibtn svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .i-moon, :root[data-mode="light"] .i-sun { display: none; }
 :root[data-mode="light"] .i-moon { display: block; }
-.readpanel { position: absolute; right: var(--pad); top: calc(100% + .35rem); z-index: 10; width: min(18rem, calc(100vw - 2rem)); background: var(--bg); border: 1px solid var(--edge); border-radius: var(--radius); padding: 1rem; display: grid; gap: .8rem; }
-.readpanel[hidden] { display: none; }
-.rp-h { margin: 0; font-family: var(--mono); font-size: .75rem; color: var(--faint); }
-.rp-row { display: flex; gap: .4rem; }
-.rp-row button, .rp-toggle { min-height: 2.75rem; border: 1px solid var(--line); border-radius: .5rem; background: transparent; color: var(--bright); cursor: pointer; }
-.rp-row button { flex: 1; font-family: var(--mono); font-size: .8rem; }
-.rp-row button[aria-pressed="true"] { border-color: var(--bright); background: var(--bright); color: var(--bg); }
-.rp-toggle { display: flex; align-items: center; justify-content: space-between; padding: 0 .8rem; font-size: .9rem; }
-.rp-toggle span { font-family: var(--mono); font-size: .75rem; color: var(--faint); }
-.rp-toggle[aria-pressed="true"] { border-color: var(--bright); }
 /* the ways to contribute sit in one menu, so the bar stays short */
 .navmenu { position: relative; }
 .navmenu summary { list-style: none; cursor: pointer; }

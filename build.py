@@ -324,14 +324,13 @@ def typed(text, start=0):
     """Each character in its own span with its place in the typing order (the stylesheet types them in)."""
     return ''.join(c if c == ' ' else f'<span class="ch" style="--i:{start + i}">{e(c)}</span>' for i, c in enumerate(text))
 
-# Runs in <head>, before the stylesheet paints: the saved theme, text size and contrast are set on <html>,
+# Runs in <head>, before the stylesheet paints: the saved theme is set on <html>,
 # so a returning reader never sees the default flash first. Dark is the default theme.
-PREFS_JS = """<script>(function(){var d=document.documentElement;d.classList.add('js');try{var s=localStorage,m=s.getItem('vt-mode'),z=parseFloat(s.getItem('vt-scale'));
-if(m==='light'||m==='dark')d.setAttribute('data-mode',m);if(z>1&&z<=2)d.style.setProperty('--reading-scale',z);
-if(s.getItem('vt-contrast')==='1')d.setAttribute('data-contrast','');}catch(e){}})();</script>
+PREFS_JS = """<script>(function(){var d=document.documentElement;d.classList.add('js');try{var m=localStorage.getItem('vt-mode');
+if(m==='light'||m==='dark')d.setAttribute('data-mode',m);}catch(e){}})();</script>
 """
 
-# top bar of every page: brand, the site links written as flags of the vt command, reading settings and the theme switch
+# top bar of every page: brand, the site links written as flags of the vt command and the theme switch
 HEADER = """<a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="top-in">
   <a class="brand" href="{root}" aria-label="Vulnerable Target, home"><span class="mk" aria-hidden="true">{mark}</span><span aria-hidden="true">vulnerable<span class="brand-2">target</span></span></a>
@@ -346,13 +345,7 @@ HEADER = """<a class="skip" href="#main">Skip to content</a>
     </div></details>
   </nav>
   <div class="tools">
-    <button type="button" class="ibtn needs-js" id="read-btn" aria-label="Reading settings" aria-expanded="false" aria-controls="read-panel">Aa</button>
     <button type="button" class="ibtn needs-js" id="mode-btn" aria-label="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
-  </div>
-  <div class="readpanel" id="read-panel" hidden>
-    <p class="rp-h" id="rp-size">Text size</p>
-    <div class="rp-row" role="group" aria-labelledby="rp-size"><button type="button" data-scale="1" aria-pressed="true">100%</button><button type="button" data-scale="1.25" aria-pressed="false">125%</button><button type="button" data-scale="1.5" aria-pressed="false">150%</button><button type="button" data-scale="2" aria-pressed="false">200%</button></div>
-    <button type="button" class="rp-toggle" id="contrast-btn" aria-pressed="false">High contrast <span>off</span></button>
   </div>
 </div></header>
 """
@@ -363,30 +356,18 @@ def head(root, **kw):
 
 UI_JS = """<script>
 (function(){
-  var d=document.documentElement, mb=document.getElementById('mode-btn'), rb=document.getElementById('read-btn'),
-      rp=document.getElementById('read-panel'), cb=document.getElementById('contrast-btn'),
+  var d=document.documentElement, mb=document.getElementById('mode-btn'),
       tc=document.querySelector('meta[name="theme-color"]');
   function save(k,v){try{localStorage.setItem(k,v);}catch(e){}}
   function mode(){return d.getAttribute('data-mode')==='light'?'light':'dark';}
   function paint(){
     mb.setAttribute('aria-label','Switch to '+(mode()==='dark'?'light':'dark')+' theme');
     if(tc)tc.content=getComputedStyle(d).getPropertyValue('--bg').trim();
-    var z=parseFloat(d.style.getPropertyValue('--reading-scale'))||1;
-    [].forEach.call(rp.querySelectorAll('[data-scale]'),function(b){b.setAttribute('aria-pressed',parseFloat(b.getAttribute('data-scale'))===z?'true':'false');});
-    var hc=d.hasAttribute('data-contrast'); cb.setAttribute('aria-pressed',hc?'true':'false'); cb.lastElementChild.textContent=hc?'on':'off';
   }
-  function open(on){rp.hidden=!on; rb.setAttribute('aria-expanded',on?'true':'false');}
   mb.addEventListener('click',function(){var m=mode()==='dark'?'light':'dark'; d.setAttribute('data-mode',m); save('vt-mode',m); paint();});
-  rb.addEventListener('click',function(){open(rp.hidden);});
-  document.addEventListener('click',function(ev){if(!rp.hidden&&!rp.contains(ev.target)&&!rb.contains(ev.target))open(false);});
-  document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&!rp.hidden){open(false);rb.focus();}});
   var nm=document.getElementById('nav-more');   // the Contribute menu closes on a click outside it and on Escape
   document.addEventListener('click',function(ev){if(nm.open&&!nm.contains(ev.target))nm.open=false;});
   document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&nm.open){nm.open=false;nm.firstElementChild.focus();}});
-  rp.addEventListener('click',function(ev){var b=ev.target.closest('[data-scale]'); if(!b)return;
-    d.style.setProperty('--reading-scale',b.getAttribute('data-scale')); save('vt-scale',b.getAttribute('data-scale')); paint();});
-  cb.addEventListener('click',function(){var on=!d.hasAttribute('data-contrast');
-    if(on)d.setAttribute('data-contrast','');else d.removeAttribute('data-contrast'); save('vt-contrast',on?'1':'0'); paint();});
   paint();
 })();
 </script>

@@ -4,6 +4,7 @@ Run from the repository root with Python 3.12 or newer: python3 -m unittest disc
 """
 import hashlib
 import os
+import re
 import sys
 import unittest
 
@@ -44,6 +45,17 @@ class TemplateContract(unittest.TestCase):
             with self.subTest(text):
                 self.assertIn(text, page)
         self.assertIn('auth required', page)
+
+    def test_top_bar_has_only_the_theme_switch(self):
+        page = build.render_detail(template())
+        self.assertNotIn('read-panel', page)
+        self.assertNotIn('High contrast', page)
+        # the page script stops at the first element that it cannot find, so each id must exist in the page
+        ids = re.findall(r"getElementById\('([^']+)'\)", build.UI_JS)
+        self.assertIn('mode-btn', ids)
+        for i in ids:
+            with self.subTest(i):
+                self.assertIn(f'id="{i}"', page)
 
     def test_one_finding_without_a_list(self):
         t = template()
