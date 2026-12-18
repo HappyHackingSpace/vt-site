@@ -396,7 +396,7 @@ FOOTER = """<footer><div class="wrap">
   </div>
   <div class="fbottom">
     <span class="publisher">
-      <a class="pub-hhs" href="https://happyhacking.space/" target="_blank" rel="noopener" title="Happy Hacking Space"><span class="sr">Published by Happy Hacking Space</span><img src="{root}assets/brand/hhs.svg" alt="" width="42" height="35" loading="lazy"></a>
+      <a class="pub-hhs" href="https://happyhacking.space/" target="_blank" rel="noopener" title="Happy Hacking Space"><span class="sr">Published by Happy Hacking Space</span><span class="hhs"><img src="{root}assets/brand/hhs.svg" alt="" width="42" height="36" loading="lazy"><svg class="hhs-dots" viewBox="0 0 42 36" aria-hidden="true"></svg></span></a>
       <span class="pub-slash" aria-hidden="true"></span>
       <a class="brand" href="{root}" aria-label="Vulnerable Target, home"><span class="mk" aria-hidden="true">{mark}</span><span aria-hidden="true">vulnerable<span class="brand-2">target</span></span></a>
     </span>
@@ -405,6 +405,72 @@ FOOTER = """<footer><div class="wrap">
 </div><div class="legal"><p><span class="legal-badge">Authorised use only</span> These environments are intentionally vulnerable. Run them only on your own machine or on systems you have explicit written permission to test. You are solely responsible for how you use them. Never point VT tooling or payloads at systems you do not own or are not authorised to assess.</p></div>
 </footer>
 """
+
+# On hover or focus the Happy Hacking Space mark gives way to Conway's glider, the hacker emblem:
+# five dots that move one cell diagonally in four generations. A touch screen sees it once.
+PUBLISHER_JS = """<script>
+(function(){
+  var box=document.querySelector('.publisher .hhs'); if(!box)return;
+  var link=box.closest('a'), badge=box.querySelector('img'), dots=box.querySelector('svg');
+  var frames=[
+    [[-1,-2],[0,-1],[-2,0],[-1,0],[0,0]],
+    [[-2,-1],[0,-1],[-1,0],[0,0],[-1,1]],
+    [[0,-1],[-2,0],[0,0],[-1,1],[0,1]],
+    [[-1,-1],[0,0],[1,0],[-1,1],[0,1]],
+    [[0,-1],[1,0],[-1,1],[0,1],[1,1]]
+  ], cells={};
+  frames.forEach(function(points,index){
+    points.forEach(function(p){
+      var key=p[0]+','+p[1];
+      if(!cells[key]){
+        var node=document.createElementNS('http://www.w3.org/2000/svg','circle');
+        dots.appendChild(node); cells[key]={x:p[0],y:p[1],node:node,alive:{}};
+      }
+      cells[key].alive[index]=true;
+    });
+  });
+  function clamp(t){return Math.max(0,Math.min(1,t));}
+  function smooth(t){return t*t*(3-2*t);}
+  function draw(t){
+    var fade=smooth(clamp(t/.26)), step=4*clamp((t-.25)/.71),
+        frame=Math.min(3,Math.floor(step)), mix=smooth(clamp((step-frame-.52)/.48)),
+        pitch=8+4*smooth(clamp((t-.52)/.48));
+    badge.style.opacity=1-fade;
+    badge.style.transform='translate('+(2.98*fade)+'%,'+(1.39*fade)+'%) scale('+(1-.25*fade)+')';
+    for(var key in cells){
+      var c=cells[key], weight=(c.alive[frame]?1-mix:0)+(c.alive[frame+1]?mix:0);
+      c.node.setAttribute('cx',21+c.x*pitch);
+      c.node.setAttribute('cy',18+c.y*pitch);
+      c.node.setAttribute('r',4.25*pitch/12*fade*weight);
+    }
+  }
+  var reduce=matchMedia('(prefers-reduced-motion: reduce)');
+  var progress=0, request=0, hovered=false, focused=false, peek=false;
+  function play(){
+    cancelAnimationFrame(request);
+    var to=hovered||focused||peek?1:0, from=progress, start=performance.now(),
+        duration=Math.abs(to-from)*(to?980:653);
+    function tick(now){
+      var p=reduce.matches||!duration?1:clamp((now-start)/duration);
+      progress=from+(to-from)*p; draw(progress);
+      if(p<1)request=requestAnimationFrame(tick);
+    }
+    tick(start);
+  }
+  link.addEventListener('pointerenter',function(ev){if(ev.pointerType!=='touch'){hovered=true;play();}});
+  link.addEventListener('pointerleave',function(){if(hovered){hovered=false;play();}});
+  link.addEventListener('focus',function(){focused=link.matches(':focus-visible');play();});
+  link.addEventListener('blur',function(){focused=false;play();});
+  if(matchMedia('(hover: none)').matches&&'IntersectionObserver' in window){
+    var seen=new IntersectionObserver(function(entries){
+      if(entries[0].intersectionRatio<.85)return;
+      seen.disconnect(); if(reduce.matches)return;
+      peek=true; play(); setTimeout(function(){peek=false;play();},1700);
+    },{threshold:.85});
+    seen.observe(box);
+  }
+})();
+</script>"""
 
 COPY_JS = """<script>
 document.addEventListener('click',function(ev){
@@ -628,7 +694,7 @@ def render_detail(t, related=(), newer=None, older=None):
     if pager:
         out += f'<nav class="pager" aria-label="Browse labs">{pager}</nav>'
     out += '</div></main>'  # frame, main
-    out += FOOTER.format(root='../', year=YEAR, mark=MARK) + COPY_JS + UI_JS + '</body></html>'
+    out += FOOTER.format(root='../', year=YEAR, mark=MARK) + COPY_JS + UI_JS + PUBLISHER_JS + '</body></html>'
     return out
 
 # ---------------- home ----------------
@@ -839,7 +905,7 @@ def render_home(ts):
   });
 })();
 </script>"""
-    out += COPY_JS + UI_JS + '</body></html>'
+    out += COPY_JS + UI_JS + PUBLISHER_JS + '</body></html>'
     return out
 
 # ---------------- 404 + legacy URL redirects ----------------
@@ -859,7 +925,7 @@ def render_404():
             f'<li><a id="nf-request" href="{e(request)}" target="_blank" rel="noopener">Request a lab</a> '
             '<span class="nf-note">opens GitHub</span></li></ul>'
             '</div></div></main>')
-    out += FOOTER.format(root='/', year=YEAR, mark=MARK) + SUGGEST_JS + NOTFOUND_JS + UI_JS + '</body></html>'
+    out += FOOTER.format(root='/', year=YEAR, mark=MARK) + SUGGEST_JS + NOTFOUND_JS + UI_JS + PUBLISHER_JS + '</body></html>'
     return out
 
 SEARCH_REQUEST_BODY = ('Requested from a registry search with no results{q}.\n\n'
