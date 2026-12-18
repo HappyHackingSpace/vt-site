@@ -301,7 +301,6 @@ HEAD = """<!DOCTYPE html>
 <body>
 """
 
-YEAR = __import__('datetime').date.today().year
 
 MARK = ('<svg viewBox="0 0 48 48" fill="none"><circle class="ok-disc" cx="24" cy="24" r="18"/>'
         '<circle class="ok-ring" cx="24" cy="24" r="13.5" stroke-width="2.3"/>'
@@ -332,7 +331,7 @@ if(m==='light'||m==='dark')d.setAttribute('data-mode',m);if(z>1&&z<=2)d.style.se
 if(s.getItem('vt-contrast')==='1')d.setAttribute('data-contrast','');}catch(e){}})();</script>
 """
 
-# top bar of every page: brand, the few site links, reading settings and the theme switch
+# top bar of every page: brand, every site link, reading settings and the theme switch
 HEADER = """<a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="top-in">
   <a class="brand" href="{root}" aria-label="Vulnerable Target, home"><span class="mk" aria-hidden="true">{mark}</span><span aria-hidden="true">vulnerable<span class="brand-2">target</span></span></a>
@@ -341,9 +340,16 @@ HEADER = """<a class="skip" href="#main">Skip to content</a>
     <a class="tl" href="https://github.com/HappyHackingSpace/vt" target="_blank" rel="noopener">vt CLI</a>
     <a class="tl" href="https://github.com/HappyHackingSpace/vt-templates" target="_blank" rel="noopener">Templates</a>
     <a class="tl" href="/feed.xml">RSS</a>
+    <details class="navmenu" id="nav-more"><summary class="tl">Contribute</summary><div class="navmenu-list">
+      <a href="https://github.com/HappyHackingSpace/vt-templates/issues/new" target="_blank" rel="noopener">Request or report a lab</a>
+      <a href="https://github.com/HappyHackingSpace/vt-templates/pulls" target="_blank" rel="noopener">Submit a template</a>
+      <a href="https://github.com/HappyHackingSpace" target="_blank" rel="noopener">GitHub</a>
+    </div></details>
+  </nav>
+  <div class="tools">
     <button type="button" class="ibtn needs-js" id="read-btn" aria-label="Reading settings" aria-expanded="false" aria-controls="read-panel">Aa</button>
     <button type="button" class="ibtn needs-js" id="mode-btn" aria-label="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
-  </nav>
+  </div>
   <div class="readpanel" id="read-panel" hidden>
     <p class="rp-h" id="rp-size">Text size</p>
     <div class="rp-row" role="group" aria-labelledby="rp-size"><button type="button" data-scale="1" aria-pressed="true">100%</button><button type="button" data-scale="1.25" aria-pressed="false">125%</button><button type="button" data-scale="1.5" aria-pressed="false">150%</button><button type="button" data-scale="2" aria-pressed="false">200%</button></div>
@@ -375,6 +381,9 @@ UI_JS = """<script>
   rb.addEventListener('click',function(){open(rp.hidden);});
   document.addEventListener('click',function(ev){if(!rp.hidden&&!rp.contains(ev.target)&&!rb.contains(ev.target))open(false);});
   document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&!rp.hidden){open(false);rb.focus();}});
+  var nm=document.getElementById('nav-more');   // the Contribute menu closes on a click outside it and on Escape
+  document.addEventListener('click',function(ev){if(nm.open&&!nm.contains(ev.target))nm.open=false;});
+  document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&nm.open){nm.open=false;nm.firstElementChild.focus();}});
   rp.addEventListener('click',function(ev){var b=ev.target.closest('[data-scale]'); if(!b)return;
     d.style.setProperty('--reading-scale',b.getAttribute('data-scale')); save('vt-scale',b.getAttribute('data-scale')); paint();});
   cb.addEventListener('click',function(){var on=!d.hasAttribute('data-contrast');
@@ -390,12 +399,6 @@ FOOTER = """<footer><div class="wrap">
       <span class="pub-slash" aria-hidden="true"></span>
       <a class="brand" href="{root}" aria-label="Vulnerable Target, home"><span class="mk" aria-hidden="true">{mark}</span><span aria-hidden="true">vulnerable<span class="brand-2">target</span></span></a>
     </span>
-    <nav class="flinks" aria-label="Contribute">
-      <a href="https://github.com/HappyHackingSpace/vt-templates/issues/new" target="_blank" rel="noopener">Request or report a lab</a>
-      <a href="https://github.com/HappyHackingSpace/vt-templates/pulls" target="_blank" rel="noopener">Submit a template</a>
-      <a href="https://github.com/HappyHackingSpace" target="_blank" rel="noopener">GitHub</a>
-    </nav>
-    <span class="copyr">&copy; {year} Vulnerable Target</span>
 </div><div class="legal"><p><span class="legal-badge">Authorised use only</span> These environments are intentionally vulnerable. Run them only on your own machine or on systems you have explicit written permission to test. You are solely responsible for how you use them. Never point VT tooling or payloads at systems you do not own or are not authorised to assess.</p></div>
 </footer>
 """
@@ -696,7 +699,7 @@ def render_detail(t, related=(), newer=None, older=None):
     if pager:
         out += f'<nav class="pager" aria-label="Browse labs">{pager}</nav>'
     out += '</div></main>'  # frame, main
-    out += FOOTER.format(root='../', year=YEAR, mark=MARK) + COPY_JS + UI_JS + PUBLISHER_JS + '</body></html>'
+    out += FOOTER.format(root='../', mark=MARK) + COPY_JS + UI_JS + PUBLISHER_JS + '</body></html>'
     return out
 
 # ---------------- home ----------------
@@ -741,7 +744,7 @@ def render_home(ts):
     def group(cat, label, order=None):
         gid = f'pl-{cat}'
         return (f'<div class="pgroup" role="group" aria-labelledby="{gid}">'
-                f'<span class="plabel" id="{gid}">{label}</span>{pills(cat, order)}</div>')
+                f'<span class="plabel" id="{gid}">{label}</span><div class="pset">{pills(cat, order)}</div></div>')
 
     total = len(ts)
     cve_n = counts.get('type', {}).get('CVE', 0)
@@ -820,6 +823,8 @@ def render_home(ts):
             '<option value="sev">Severity</option><option value="id">ID</option></select>'
             '<button type="button" class="pill clear" id="clear" hidden>Clear</button></div></div>')
     out += f'<div class="grid" id="grid">{"".join(rows)}</div>'
+    # the list starts short: the script shows the first labs and this button opens the rest
+    out += '<button type="button" class="more" id="more" hidden></button>'
     # empty result: say what matched nothing and give the two ways forward (clear, or ask for the lab)
     out += ('<div class="empty" id="empty" hidden><p class="empty-t" id="empty-t">No labs match these filters.</p>'
             '<p class="empty-d">Check the ID, or try a product name, CVE or tag. If the lab does not exist yet, ask for it.</p>'
@@ -836,13 +841,14 @@ def render_home(ts):
     out += SUGGEST_JS
     out += '<script>var VT_REQ=' + json.dumps({'issues': ISSUES, 'body': SEARCH_REQUEST_BODY}).replace('</', '<\\/') + ';</script>'
     out += '</div></main>'  # frame, main
-    out += FOOTER.format(root='./', year=YEAR, mark=MARK)
+    out += FOOTER.format(root='./', mark=MARK)
     out += """<script>
 (function(){
   var q=document.getElementById('q'), grid=document.getElementById('grid'), sort=document.getElementById('sort'),
       cards=[].slice.call(document.querySelectorAll('.lab')),
       shown=document.getElementById('shown'), pills=[].slice.call(document.querySelectorAll('.pill[data-facet]'));
   var map={type:'type',severity:'sev',difficulty:'diff'};
+  var more=document.getElementById('more'), limit=20;   // rows on screen until the reader asks for all
   var param={type:'type',severity:'severity',difficulty:'level'};   // URL names: ?q=&type=&severity=&level=&sort=
   function active(){var a={};pills.forEach(function(p){if(p.classList.contains('on'))(a[p.dataset.facet]=a[p.dataset.facet]||[]).push(p.dataset.val);});return a;}
   function setPill(p,on){p.classList.toggle('on',on);p.setAttribute('aria-pressed',on?'true':'false');}
@@ -863,12 +869,13 @@ def render_home(ts):
   }
   function apply(){
     var term=(q.value||'').trim().toLowerCase(), f=active(), n=0;
-    cards.forEach(function(c){
+    [].forEach.call(grid.children,function(c){   // in the order on screen, so the limit keeps the top rows
       var ok=true;
       if(term && c.dataset.hay.indexOf(term)<0) ok=false;
       if(ok) for(var k in f){ if(f[k].indexOf(c.dataset[map[k]])<0){ok=false;break;} }
-      c.style.display=ok?'':'none'; if(ok)n++;
+      c.style.display=ok&&n<limit?'':'none'; if(ok)n++;
     });
+    more.hidden=n<=limit; more.textContent='Show all '+n+' labs';
     shown.textContent=n; showEmpty(n); sync();
     document.getElementById('clear').hidden=!term&&!Object.keys(f).length;   // nothing to clear: no button
     document.body.classList.toggle('searching',!!term);   // results move up under the search box
@@ -891,7 +898,8 @@ def render_home(ts):
   if(u.get('sort')==='sev'||u.get('sort')==='id')sort.value=u.get('sort');
   reorder(); apply();
   q.addEventListener('input',apply);
-  sort.addEventListener('change',function(){reorder();sync();});
+  sort.addEventListener('change',function(){reorder();apply();});
+  more.addEventListener('click',function(){limit=Infinity;apply();});
   pills.forEach(function(p){p.addEventListener('click',function(){setPill(p,!p.classList.contains('on'));apply();});});
   var cl=document.getElementById('clear'); if(cl)cl.addEventListener('click',function(){q.value='';pills.forEach(function(p){setPill(p,false);});apply();});
   // example searches and the arrow in the search box: run the search, then bring the list into view
@@ -927,7 +935,7 @@ def render_404():
             f'<li><a id="nf-request" href="{e(request)}" target="_blank" rel="noopener">Request a lab</a> '
             '<span class="nf-note">opens GitHub</span></li></ul>'
             '</div></div></main>')
-    out += FOOTER.format(root='/', year=YEAR, mark=MARK) + SUGGEST_JS + NOTFOUND_JS + UI_JS + PUBLISHER_JS + '</body></html>'
+    out += FOOTER.format(root='/', mark=MARK) + SUGGEST_JS + NOTFOUND_JS + UI_JS + PUBLISHER_JS + '</body></html>'
     return out
 
 SEARCH_REQUEST_BODY = ('Requested from a registry search with no results{q}.\n\n'

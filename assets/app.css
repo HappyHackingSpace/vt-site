@@ -110,8 +110,9 @@ html.js .ibtn.needs-js { display: inline-flex !important; }
 .ok-disc { fill: currentColor; }
 .ok-ring { fill: none; stroke: var(--bg); }
 .ok-core { fill: var(--accent); }
-.topnav { display: flex; align-items: center; gap: .15rem; font-size: .88rem; font-weight: 500; }
-.topnav .tl { color: var(--dim); padding: .7rem .75rem; }
+.topnav { display: flex; align-items: center; margin-left: auto; font-size: .88rem; font-weight: 500; white-space: nowrap; }
+.tools { display: flex; align-items: center; gap: .15rem; }
+.topnav .tl { color: var(--dim); padding: .7rem .6rem; }
 .topnav .tl:hover { color: var(--bright); text-decoration: none; }
 .topnav .tl[target="_blank"]::after { content: " \2197"; font-size: .85em; color: var(--faint); }
 .ibtn { align-items: center; justify-content: center; min-width: 2.75rem; height: 2.75rem; background: transparent; border: 0; border-radius: .5rem; color: var(--bright); font-weight: 650; cursor: pointer; }
@@ -129,7 +130,21 @@ html.js .ibtn.needs-js { display: inline-flex !important; }
 .rp-toggle { display: flex; align-items: center; justify-content: space-between; padding: 0 .8rem; font-size: .9rem; }
 .rp-toggle span { font-family: var(--mono); font-size: .75rem; color: var(--faint); }
 .rp-toggle[aria-pressed="true"] { border-color: var(--bright); }
-@media (max-width: 720px) { .topnav .tl { display: none; } }
+/* the ways to contribute sit in one menu, so the bar stays short */
+.navmenu { position: relative; }
+.navmenu summary { list-style: none; cursor: pointer; }
+.navmenu summary::-webkit-details-marker { display: none; }
+.navmenu summary::after { content: " \25BE"; font-size: .85em; color: var(--faint); }
+.navmenu[open] summary { color: var(--bright); }
+.navmenu-list { position: absolute; right: 0; top: calc(100% + .35rem); z-index: 10; min-width: 15rem; display: grid; padding: .4rem; background: var(--bg); border: 1px solid var(--edge); border-radius: var(--radius); }
+.navmenu-list a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.75rem; padding: 0 .7rem; border-radius: .5rem; color: var(--text); }
+.navmenu-list a:hover { background: var(--surface); color: var(--bright); text-decoration: none; }
+.navmenu-list a::after { content: "\2197"; font-size: .85em; color: var(--faint); }
+/* narrow screens: the links move to a second row, so no link is lost */
+@media (max-width: 720px) {
+  .top-in { flex-wrap: wrap; gap: 0 1rem; }
+  .topnav { order: 3; flex: 0 0 calc(100% + 2 * var(--pad)); flex-wrap: wrap; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) - .6rem); border-top: 1px solid var(--line); }
+}
 
 /* ---------- home: hero ---------- */
 .hero { padding: clamp(3rem, 8vw, 5.5rem) var(--pad) clamp(2.5rem, 6vw, 4.5rem); text-align: center; }
@@ -188,22 +203,39 @@ body.searching .stats, body.searching .feature, body.searching .how { display: n
 .rhead h2, .how h2 { margin: 0; font-size: 2rem; letter-spacing: -.03em; font-weight: 700; }
 .rhead .count { font-family: var(--mono); color: var(--faint); font-size: .82rem; }
 .rhead .count b { color: var(--bright); font-weight: 500; }
-/* Filters read as one quiet line of text: no borders or fills until a filter is on. */
-.filterbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 2rem; margin-top: .9rem; }
-.pillrow { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
-.pgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .1rem; }
-.plabel { font-family: var(--mono); font-size: .72rem; color: var(--faint); margin-right: .3rem; }
-.pill { min-height: 2rem; padding: 0 .45rem; border: 0; border-radius: .3rem; background: transparent; color: var(--dim); font-size: .84rem; font-weight: 400; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; transition: background .14s var(--ease), color .14s var(--ease); }
-.pill:hover { color: var(--bright); background: var(--surface); }
+/* Filters are one framed panel: a cell per question, then a row for the sort order. */
+.filterbar { margin-top: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.pillrow { display: flex; }
+.pgroup { flex: 1 1 auto; display: grid; align-content: start; gap: .6rem; padding: .9rem 1rem 1rem; border-right: 1px solid var(--line); }
+.pgroup:last-child { border-right: 0; }
+.plabel { font-family: var(--mono); font-size: .72rem; color: var(--faint); }
+.pset { display: flex; flex-wrap: wrap; gap: .3rem; }
+.pill { min-height: 2rem; padding: 0 .55rem; border: 1px solid var(--line); border-radius: .5rem; background: transparent; color: var(--text); font-size: .84rem; font-weight: 450; cursor: pointer; display: inline-flex; align-items: center; gap: .4rem; transition: background .14s var(--ease), color .14s var(--ease), border-color .14s var(--ease); }
+.pill:hover { color: var(--bright); border-color: var(--edge); background: var(--surface); }
 .pill .pc { font-family: var(--mono); font-size: .7rem; color: var(--faint); }
-.pill.on { color: var(--bright); background: var(--surface); box-shadow: inset 0 -2px 0 var(--accent); }
-.pill.clear { color: var(--faint); text-decoration: underline; text-underline-offset: .2em; }
+/* severity and level carry the dot colour the list rows use */
+.pill[data-facet="severity"]::before, .pill[data-facet="difficulty"]::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: var(--faint); }
+.pill[data-val="critical"]::before { background: var(--crit); }
+.pill[data-val="high"]::before, .pill[data-val="Hard"]::before { background: var(--high); }
+.pill[data-val="medium"]::before, .pill[data-val="Medium"]::before { background: var(--med); }
+.pill[data-val="low"]::before, .pill[data-val="Easy"]::before { background: var(--low); }
+.pill.on { color: var(--bg); background: var(--bright); border-color: var(--bright); }
+.pill.on .pc { color: inherit; opacity: .7; }
+.pill.clear { border-color: transparent; color: var(--dim); text-decoration: underline; text-underline-offset: .2em; }
 .pill[hidden] { display: none; }
-.rtools { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem; margin-left: auto; }
+.rtools { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; padding: .3rem 1rem; border-top: 1px solid var(--line); }
+.rtools .clear { margin-left: auto; }
 .sortlab { font-family: var(--mono); font-size: .72rem; color: var(--faint); }
-.sortsel { min-height: 2rem; padding: 0 .2rem; color: var(--dim); background: transparent; border: 0; border-radius: .3rem; font-size: .84rem; cursor: pointer; }
-.sortsel:hover { color: var(--bright); }
+.sortsel { min-height: 2rem; padding: 0 .2rem; color: var(--bright); background: transparent; border: 0; border-radius: .3rem; font-size: .84rem; cursor: pointer; }
+@media (max-width: 860px) {
+  .pillrow { flex-direction: column; }
+  .pgroup { border-right: 0; border-bottom: 1px solid var(--line); }
+  .pgroup:last-child { border-bottom: 0; }
+}
 @media (pointer: coarse) { .pill, .sortsel { min-height: 2.75rem; } }   /* a finger needs the larger target */
+.more { display: block; width: 100%; min-height: 3.25rem; margin-top: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; color: var(--bright); font-family: var(--mono); font-size: .82rem; cursor: pointer; }
+.more:hover { border-color: var(--edge); background: var(--surface); }
+.more[hidden] { display: none; }
 
 .grid { margin-top: 1.5rem; border-top: 1px solid var(--line); }
 .lab { display: grid; grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 13rem) 1.25rem; gap: .25rem 1.25rem; align-items: center; padding: .95rem .75rem; border-bottom: 1px solid var(--line); color: inherit; }
@@ -383,11 +415,6 @@ code.ic { font-family: var(--mono); font-size: .86em; background: var(--surface)
 /* ---------- footer ---------- */
 footer { border-top: 1px solid var(--line); color: var(--faint); font-size: .88rem; }
 footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 2rem; padding: 1.1rem var(--pad); }
-/* only what the top bar does not have: the ways to contribute */
-.flinks { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
-.flinks a { color: var(--dim); display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; }
-.flinks a:hover { color: var(--accent); text-decoration: none; }
-.flinks a::after { content: "\2197"; font-size: .78em; color: var(--faint); }
 /* The warning closes every page as a red strip, edge to edge. White on the solid accent is 6.9:1. */
 footer .legal { background: var(--accent-solid); color: #fff; }
 footer .legal p { max-width: var(--maxw); margin: 0 auto; padding: .7rem var(--pad); font-size: .82rem; line-height: 1.5; }
