@@ -702,6 +702,10 @@ def render_detail(t, related=(), newer=None, older=None):
     return out
 
 # ---------------- home ----------------
+# A GHSA or GHSL lab has no CVE number, but it is the same kind of lab: one filter covers all three.
+ADVISORY_TYPES = ('GHSA', 'GHSL')
+PILL_LABEL = {'CVE': 'CVE & advisory'}
+
 def render_home(ts):
     counts = {}
     def bump(cat, key):
@@ -714,7 +718,8 @@ def render_home(ts):
         tid = t['id']; did = disp_id(tid); info = t.get('info', {})
         sev = sev_of(t); typ = info.get('type', 'Lab'); diff = info.get('difficulty', '')
         yr = year_of(t)
-        bump('type', typ)
+        kind = 'CVE' if typ in ADVISORY_TYPES else typ   # the filter value; the row still shows the real type
+        bump('type', kind)
         if sev: bump('severity', sev)
         if diff: bump('difficulty', diff)
         if yr: bump('year', yr)
@@ -727,7 +732,7 @@ def render_home(ts):
         taghtml = ''.join(f'<span class="tag">{e(tg)}</span>' for tg in tags[:3])
         new = '<span class="new">New</span>' if is_new(t) else ''
         rows.append(
-            f'<a class="lab" href="{e(did)}/" data-type="{e(typ)}" data-diff="{e(diff)}" '
+            f'<a class="lab" href="{e(did)}/" data-type="{e(kind)}" data-diff="{e(diff)}" '
             f'data-sev="{e(sev)}" data-year="{e(yr)}" data-hay="{e(hay)}" '
             f'data-i="{i}" data-rank="{SEV_RANK.get(sev, 0)}" data-id="{e(did.lower())}">'
             f'<span class="lab-id"><span class="catno">{e(did)}</span>{new}</span>'
@@ -739,7 +744,7 @@ def render_home(ts):
     def pills(cat, order=None):
         d = counts.get(cat, {})
         keys = [k for k in (order or sorted(d.keys(), key=lambda k: (-d[k], k))) if k in d]
-        return ''.join(f'<button type="button" class="pill" aria-pressed="false" data-facet="{e(cat)}" data-val="{e(k)}">{e(k)}<span class="pc"><span class="sr"> (</span>{d[k]}<span class="sr">)</span></span></button>' for k in keys)
+        return ''.join(f'<button type="button" class="pill" aria-pressed="false" data-facet="{e(cat)}" data-val="{e(k)}">{e(PILL_LABEL.get(k, k))}<span class="pc"><span class="sr"> (</span>{d[k]}<span class="sr">)</span></span></button>' for k in keys)
     def group(cat, label, order=None):
         gid = f'pl-{cat}'
         return (f'<div class="pgroup" role="group" aria-labelledby="{gid}">'
@@ -888,7 +893,9 @@ def render_home(ts):
   // restore a shared / returning view
   var u=new URLSearchParams(location.search);
   if(u.get('q'))q.value=u.get('q');
-  pills.forEach(function(p){if((u.get(param[p.dataset.facet])||'').split(',').indexOf(p.dataset.val)>=0)setPill(p,true);});
+  var asked={}; for(var k in param)asked[k]=(u.get(param[k])||'').split(',');
+  if(asked.type.indexOf('GHSA')>=0||asked.type.indexOf('GHSL')>=0)asked.type.push('CVE');   // links made before the three types shared one filter
+  pills.forEach(function(p){if(asked[p.dataset.facet].indexOf(p.dataset.val)>=0)setPill(p,true);});
   if(u.get('sort')==='sev'||u.get('sort')==='id')sort.value=u.get('sort');
   reorder(); apply();
   q.addEventListener('input',apply);

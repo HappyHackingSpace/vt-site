@@ -132,6 +132,16 @@ class TemplateContract(unittest.TestCase):
             self.assertNotIn(f'>{label}</a>', rest.split('<footer>')[1])
         self.assertNotIn('&copy;', page)
 
+    def test_advisory_labs_share_the_cve_filter(self):
+        cve, ghsa = template(), template()
+        ghsa['id'] = 'vt-advisory'
+        ghsa['info']['type'] = 'GHSA'
+        page = build.render_home([cve, ghsa])
+        self.assertIn('data-val="CVE">CVE &amp; advisory<span class="pc"><span class="sr"> (</span>2<', page)
+        self.assertNotIn('data-val="GHSA"', page)
+        self.assertEqual(page.count('data-type="CVE"'), 2)
+        self.assertIn('<span class="type">GHSA</span>', page)
+
 
 if __name__ == '__main__':
     unittest.main()
