@@ -295,7 +295,7 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=IBM+Plex+Sans:ital,wght@0,400..600;1,400&family=JetBrains+Mono:wght@400..600&display=swap">
 <link rel="stylesheet" href="{css}?v={css_version}">
 <!--prefs-->{extra}</head>
 <body>
@@ -512,15 +512,16 @@ def render_detail(t, related=(), newer=None, older=None):
         if v in (None, '', [], {}): return
         spec.append(f'<div class="srow"><dt>{e(k)}</dt><dd class="{"plain" if plain else ""}">{v}</dd></div>')
     def metrics(m): return f'<div class="metrics">{e(m)}</div>' if m else ''
-    srow('Type', e(info.get('type', 'Lab')))
-    if diff: srow('Difficulty', e(diff))
+    # Type, difficulty, severity and score are chips in the header: the rail does not repeat them.
     if info.get('simulated'): srow('Simulated', 'yes')
     if cve: srow('CVE', f'<a href="https://nvd.nist.gov/vuln/detail/{e(cve)}">{e(cve)}</a>')
     if info.get('ghsa'): srow('GHSA', e(info['ghsa']))
     if info.get('ghsl'): srow('GHSL', e(info['ghsl']))
     srow('CWE', e(', '.join(cwes_of(t))))
-    if cvss.get('score') not in (None, '') or sev:
-        srow('CVSS v3.1', e(f"{cvss.get('score','')} {sev}".strip()) + metrics(cvss.get('metrics', '')))
+    if cvss.get('metrics'):
+        vec = str(cvss['metrics'])                       # the vector names its own version: "CVSS:4.0/AV:N/..."
+        ver = re.match(r'CVSS:(\d(?:\.\d)?)', vec)
+        srow('CVSS v' + ver.group(1) if ver else 'CVSS', e(vec))
     c4 = info.get('cvss_v4') or {}
     if c4.get('score') not in (None, ''):
         srow('CVSS v4', e(f"{c4.get('score','')} {c4.get('severity','')}".strip()) + metrics(c4.get('metrics', '')))
@@ -546,7 +547,10 @@ def render_detail(t, related=(), newer=None, older=None):
 
     # ---- sections ----
     secs = []
-    def mll(s): return f'<div class="mll">{e(str(s).strip())}</div>'
+    def mll(s):
+        # Long text: a block with indented or fenced lines stays as written, every other block is reflowed.
+        return ''.join(f'<div class="mll">{e(blk)}</div>' if re.search(r'(?m)^(\s{2,}|\t)\S|```', blk) else prose(blk)
+                       for blk in re.split(r'\n\s*\n', str(s).strip()))
     if desc: secs.append(('summary', 'Summary', prose(desc)))
     if t.get('technical'): secs.append(('technical', 'Technical detail', mll(t['technical'])))
     if t.get('impact'): secs.append(('impact', 'Impact', prose(t['impact'])))
@@ -659,8 +663,8 @@ def render_detail(t, related=(), newer=None, older=None):
 
     sections_html = ''
     toc = []
-    for i, (anchor, label, body) in enumerate(secs, 1):
-        toc.append(f'<a href="#{anchor}">{e(label)}</a>')
+    for anchor, label, body in secs:
+        toc.append(f'<li><a href="#{anchor}">{e(label)}</a></li>')
         sections_html += (f'<section class="doc" id="{anchor}">'
                           f'<h2>{e(label)}</h2>{body}</section>')
 
@@ -678,9 +682,11 @@ def render_detail(t, related=(), newer=None, older=None):
             f'<p class="runhelp">Lab not starting or behaving wrong? '
             f'<a href="{e(issue_url(t))}" target="_blank" rel="noopener">Report a problem with this lab</a></p></div>'
             '</header>')
-    out += f'<div class="detail"><div class="main">{sections_html}</div>'
-    out += f'<aside><dl class="spec">{"".join(spec)}</dl>'
-    out += f'<nav class="toc" aria-labelledby="toc-h"><h2 id="toc-h">On this page</h2>{"".join(toc)}</nav></aside></div>'
+    # The contents list starts closed: the reader opens it only to jump to a section.
+    contents = (f'<details class="toc"><summary>On this page <span class="toc-n">{len(toc)} sections</span></summary>'
+                f'<nav aria-label="On this page"><ol>{"".join(toc)}</ol></nav></details>')
+    out += f'<div class="detail"><div class="main">{contents}{sections_html}</div>'
+    out += f'<aside><dl class="spec">{"".join(spec)}</dl></aside></div>'
     pager = ''
     for o, rel, cls, key in ((newer, 'prev', 'pg-newer', 'Newer lab'), (older, 'next', 'pg-older', 'Older lab')):
         if o:
