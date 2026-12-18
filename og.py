@@ -1,4 +1,4 @@
-"""Per-lab social share image (1200x630), drawn like the site: a ruled frame on a dotted ground.
+"""Social share images (1200x630): one per lab and one for the site, drawn like the site: a ruled frame on a dotted ground.
 
 Each kind of lab gets its own right-hand panel, so a shared link says what it is at a glance:
   CVE / advisory   the CVSS score, large, in the severity colour
@@ -118,13 +118,13 @@ def _fit(draw, text, font_of, width, sizes):
     return font_of(sizes[-1])
 
 
-_base = None
+_bases = {}
 
 
-def _ground():
-    """Everything every card shares: dotted ground, the ruled frame with its marks, brand row, domain."""
-    global _base
-    if _base is None:
+def _ground(split=True):
+    """Everything every card shares: dotted ground, the ruled frame with its marks, brand row, domain.
+    split draws the rule between title and panel (lab cards); the home card has one open field."""
+    if split not in _bases:
         img = Image.new('RGB', (W, H), BG)
         d = ImageDraw.Draw(img)
         for y in range(20, H, 24):
@@ -135,7 +135,8 @@ def _ground():
             d.line([x, 0, x, H], fill=LINE)
         for y in (TOP, BOTTOM):
             d.line([M, y, W - M, y], fill=LINE)
-        d.line([SPLIT, TOP, SPLIT, BOTTOM], fill=LINE)
+        if split:
+            d.line([SPLIT, TOP, SPLIT, BOTTOM], fill=LINE)
         for x in (M, W - M):
             for y in (TOP, BOTTOM):
                 d.line([x - 7, y, x + 7, y], fill=EDGE); d.line([x, y - 7, x, y + 7], fill=EDGE)
@@ -145,8 +146,38 @@ def _ground():
         d.text((X0 + 52, cy), 'vulnerable', font=f, fill=BRIGHT, anchor='lm')
         d.text((X0 + 52 + d.textlength('vulnerable', font=f), cy), 'target', font=_font(DISPLAY, 30, 400), fill=FAINT, anchor='lm')
         d.text((W - X0, (BOTTOM + H) // 2), 'vulnerabletarget.com', font=_font(MONO, 21, 500), fill=FAINT, anchor='rm')
-        _base = img
-    return _base.copy()
+        _bases[split] = img
+    return _bases[split].copy()
+
+
+def render_home(out_path, stats=()):
+    """The site's own share image: the mark in dots beside the command, as on the home page.
+    stats is a sequence of (number, label) shown along the bottom."""
+    img = _ground(split=False)
+    d = ImageDraw.Draw(img)
+    d.text((W - X0, TOP // 2), 'LAB REGISTRY', font=_font(MONO, 21, 500), fill=DIM, anchor='rm')
+
+    f_a, f_b = _font(DISPLAY, 122, 800), _font(MONO, 116, 500)
+    mark, gap, bar = 132, 38, 7
+    wa, wb = d.textlength('vt start', font=f_a), d.textlength('--id', font=f_b)
+    x = (W - (mark + gap + wa + gap + bar + gap + wb)) / 2
+    cy = TOP + 150
+    dot_onion(d, x + mark / 2, cy + 4, mark / 46)
+    x += mark + gap
+    d.text((x, cy), 'vt start', font=f_a, fill=BRIGHT, anchor='lm'); x += wa + gap
+    d.rectangle([x, cy - 62, x + bar, cy + 68], fill=ACCENT); x += bar + gap
+    d.text((x, cy + 2), '--id', font=f_b, fill=BRIGHT, anchor='lm')
+    d.text((W / 2, cy + 142), 'Spin up a vulnerable target from your terminal.', font=_font(DISPLAY, 36, 400), fill=DIM, anchor='mm')
+    d.text((W / 2, cy + 192), 'Every lab starts with one command.', font=_font(DISPLAY, 36, 400), fill=FAINT, anchor='mm')
+
+    x, by = X0, (BOTTOM + H) // 2
+    f_n, f_l = _font(MONO, 24, 700), _font(MONO, 21, 500)
+    for n, lab in stats:
+        d.text((x, by), str(n), font=f_n, fill=BRIGHT, anchor='lm'); x += d.textlength(str(n), font=f_n) + 10
+        d.text((x, by), lab, font=f_l, fill=FAINT, anchor='lm'); x += d.textlength(lab, font=f_l) + 34
+
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    img.save(out_path, 'PNG')
 
 
 def render_lab(did, tid, name, sev, out_path, info=None):

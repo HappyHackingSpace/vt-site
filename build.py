@@ -1034,6 +1034,11 @@ def main():
         shutil.copy(cname, os.path.join(DIST, 'CNAME'))
 
     write(os.path.join(DIST, 'index.html'), render_home(ts))
+    if og:   # the site's share image carries today's counts; without Pillow the committed one above stays
+        kinds = [t.get('info', {}).get('type', 'Lab') for t in ts]
+        og.render_home(os.path.join(DIST, 'og-image.png'),
+                       [(len(ts), 'labs'), (kinds.count('CVE'), 'CVE repros'),
+                        (kinds.count('Benchmark'), 'benchmarks'), (kinds.count('Lab'), 'app labs')])
     write(os.path.join(DIST, '404.html'), render_404())
     write(os.path.join(DIST, 'detail.html'), LEGACY_DETAIL)
     urls = [SITE + '/']
