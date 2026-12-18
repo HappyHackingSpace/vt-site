@@ -185,19 +185,22 @@ body.searching .stats, body.searching .feature, body.searching .how { display: n
 .rhead h2, .how h2 { margin: 0; font-size: 2rem; letter-spacing: -.03em; font-weight: 700; }
 .rhead .count { font-family: var(--mono); color: var(--faint); font-size: .82rem; }
 .rhead .count b { color: var(--bright); font-weight: 500; }
-.filterbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-top: 1.4rem; }
-.pillrow { display: grid; gap: .5rem; }
-.pgroup { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
-.plabel { font-family: var(--mono); font-size: .75rem; color: var(--faint); min-width: 8.5rem; }
-.pill { min-height: 2.75rem; padding: 0 .9rem; border-radius: 1.4rem; border: 1px solid var(--edge); background: transparent; color: var(--bright); font-size: .88rem; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: .5rem; transition: background .14s var(--ease), color .14s var(--ease); }
-.pill:hover { background: var(--surface); }
-.pill .pc { font-family: var(--mono); font-size: .75rem; color: var(--faint); }
-.pill.on { background: var(--bright); color: var(--bg); border-color: var(--bright); }
-.pill.on .pc { color: inherit; opacity: .75; }
-.pill.clear { border-style: dashed; color: var(--dim); }
-.rtools { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-.sortlab { font-family: var(--mono); font-size: .75rem; color: var(--faint); }
-.sortsel { min-height: 2.75rem; padding: 0 .8rem; color: var(--bright); background: var(--bg); border: 1px solid var(--edge); border-radius: 1.4rem; font-size: .88rem; cursor: pointer; }
+/* Filters read as one quiet line of text: no borders or fills until a filter is on. */
+.filterbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 2rem; margin-top: .9rem; }
+.pillrow { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
+.pgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .1rem; }
+.plabel { font-family: var(--mono); font-size: .72rem; color: var(--faint); margin-right: .3rem; }
+.pill { min-height: 2rem; padding: 0 .45rem; border: 0; border-radius: .3rem; background: transparent; color: var(--dim); font-size: .84rem; font-weight: 400; cursor: pointer; display: inline-flex; align-items: center; gap: .3rem; transition: background .14s var(--ease), color .14s var(--ease); }
+.pill:hover { color: var(--bright); background: var(--surface); }
+.pill .pc { font-family: var(--mono); font-size: .7rem; color: var(--faint); }
+.pill.on { color: var(--bright); background: var(--surface); box-shadow: inset 0 -2px 0 var(--accent); }
+.pill.clear { color: var(--faint); text-decoration: underline; text-underline-offset: .2em; }
+.pill[hidden] { display: none; }
+.rtools { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem; margin-left: auto; }
+.sortlab { font-family: var(--mono); font-size: .72rem; color: var(--faint); }
+.sortsel { min-height: 2rem; padding: 0 .2rem; color: var(--dim); background: transparent; border: 0; border-radius: .3rem; font-size: .84rem; cursor: pointer; }
+.sortsel:hover { color: var(--bright); }
+@media (pointer: coarse) { .pill, .sortsel { min-height: 2.75rem; } }   /* a finger needs the larger target */
 
 .grid { margin-top: 1.5rem; border-top: 1px solid var(--line); }
 .lab { display: grid; grid-template-columns: 11rem minmax(0, 1fr) minmax(0, 13rem) 1.25rem; gap: .25rem 1.25rem; align-items: center; padding: .95rem .75rem; border-bottom: 1px solid var(--line); color: inherit; }
@@ -214,6 +217,7 @@ body.searching .stats, body.searching .feature, body.searching .how { display: n
   .lab { grid-template-columns: minmax(0, 1fr) 1.25rem; }
   .lab-id, .lab-main, .lab-meta { grid-column: 1; }
   .lab-go { grid-column: 2; grid-row: 1 / span 3; }
+  .pillrow { display: grid; }
   .plabel { min-width: 100%; }
 }
 
@@ -246,7 +250,7 @@ body.searching .stats, body.searching .feature, body.searching .how { display: n
 .crumbs { font-family: var(--mono); font-size: .75rem; color: var(--faint); }
 .crumbs a { display: inline-block; padding: .85rem 0; color: var(--dim); }
 .dhero > .catno { margin-top: 1.1rem; font-size: clamp(1.05rem, 2vw, 1.25rem); }
-.dhero h1 { font-size: clamp(2rem, 5vw, 3.75rem); line-height: 1.05; letter-spacing: -.04em; margin: .6rem 0 1.1rem; font-weight: 700; max-width: 22ch; text-wrap: balance; overflow-wrap: anywhere; }
+.dhero h1 { font-size: clamp(1.7rem, 3.6vw, 2.75rem); line-height: 1.14; letter-spacing: -.03em; margin: .6rem 0 1.1rem; font-weight: 700; max-width: 32ch; text-wrap: balance; overflow-wrap: anywhere; }   /* lab names are long: sized to fit two lines, with room between them */
 .runblock { margin-top: 1.75rem; }
 .runblock h2 { font-family: var(--mono); font-size: .75rem; color: var(--faint); margin: 0 0 .6rem; font-weight: 400; }
 .run { display: flex; align-items: center; gap: .5rem; max-width: 38.75rem; min-height: 3.75rem; padding: 0 .5rem 0 1.25rem; background: var(--bg); border: 1px solid var(--edge); border-radius: .875rem; box-shadow: 0 0 0 4px var(--surface); }
@@ -378,8 +382,10 @@ footer .fcol a[target="_blank"]::after { content: "\2197"; font-size: .78em; col
 /* footer feed icon: stroked like the text beside it, recoloured with the link */
 footer .fcol a svg.rss { width: .95em; height: .95em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 footer .fcol a svg.rss circle { fill: currentColor; stroke: none; }
-footer .legal { margin: 0; padding: 1.2rem 0 0; border-top: 1px solid var(--line); color: var(--dim); font-size: .85rem; max-width: none; }
-footer .legal .legal-badge { font-family: var(--mono); font-size: .75rem; color: var(--accent); font-weight: 600; margin-right: .5rem; }
+/* The warning closes every page as a red strip, edge to edge. White on the solid accent is 6.9:1. */
+footer .legal { background: var(--accent-solid); color: #fff; }
+footer .legal p { max-width: var(--maxw); margin: 0 auto; padding: .7rem var(--pad); font-size: .82rem; line-height: 1.5; }
+footer .legal .legal-badge { font-family: var(--mono); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-right: .6rem; }
 footer .fbottom { display: flex; flex-wrap: wrap; gap: .8rem 2rem; justify-content: space-between; align-items: center; padding-top: 1.2rem; border-top: 1px solid var(--line); }
 @media (max-width: 720px) { footer .fgrid { grid-template-columns: 1fr 1fr; } footer .fbrand { grid-column: 1 / -1; } }
 footer code { font-family: var(--mono); color: var(--dim); }
