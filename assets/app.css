@@ -34,7 +34,7 @@
 
   --display: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
   --sans: 'Hanken Grotesk', system-ui, sans-serif;
-  --read: 'Geist', 'Hanken Grotesk', system-ui, sans-serif;   /* long text on a lab page */
+  --read: 'Literata', Georgia, 'Times New Roman', serif;   /* long text on a lab page: screen-reading serif */
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --maxw: 73.75rem;
   --pad: clamp(1rem, 3.2vw, 2.5rem);
@@ -275,7 +275,7 @@ body.searching .stats, body.searching .feature { display: none; }
 .runhelp { font-size: .85rem; color: var(--dim); margin: .9rem 0 0; }
 
 .detail { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; border-bottom: 1px solid var(--line); }
-.detail .main { padding: 0 var(--pad) 2.5rem; counter-reset: sec; overflow-wrap: break-word; min-width: 0; font-family: var(--read); font-size: 1.0625rem; line-height: 1.7; }
+.detail .main { padding: 0 var(--pad) 2.5rem; counter-reset: sec; overflow-wrap: break-word; min-width: 0; font-family: var(--read); font-size: 1rem; line-height: 1.72; }
 /* grid items default to min-width:auto, which lets a <pre> grow past the column instead of scrolling */
 .io, .payloads, .steps { grid-template-columns: minmax(0, 1fr); }
 section.doc { counter-increment: sec; padding: 2.25rem 0; border-top: 1px solid var(--line); scroll-margin-top: 1rem; }

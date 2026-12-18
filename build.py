@@ -295,7 +295,7 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=Geist:wght@400..600&family=JetBrains+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=Literata:opsz,wght@7..72,400..600&family=JetBrains+Mono:wght@400..600&display=swap">
 <link rel="stylesheet" href="{css}?v={css_version}">
 <!--prefs-->{extra}</head>
 <body>
@@ -706,7 +706,7 @@ def render_home(ts):
         if yr: bump('year', yr)
         tags = info.get('tags') or []
         for tg in tags: tag_n[tg] = tag_n.get(tg, 0) + 1
-        hay = ' '.join([tid, did, info.get('name', ''), info.get('cve', ''), ' '.join(tags), ' '.join(info.get('targets') or [])]).lower()
+        hay = ' '.join([tid, did, info.get('name', ''), info.get('cve', ''), ' '.join(tags), ' '.join(info.get('targets') or []), sev, typ, diff]).lower()
         chips = (f'<span class="sev sev-{e(sev)}">{e(sev.upper())}</span>' if sev else '') \
             + f'<span class="type">{e(typ)}</span>' \
             + (f'<span class="diff diff-{e(diff)}">{e(diff)}</span>' if diff else '')
@@ -828,6 +828,25 @@ def render_home(ts):
       cards=[].slice.call(document.querySelectorAll('.lab')),
       shown=document.getElementById('shown'), pills=[].slice.call(document.querySelectorAll('.pill[data-facet]'));
   var map={type:'type',severity:'sev',difficulty:'diff'};
+  // search synonyms: typing any term in a group also finds labs that use the others
+  var SYN=[['sqli','sql injection'],['xss','cross site scripting','cross-site scripting'],
+    ['rce','remote code execution','command injection','command execution','os command injection'],
+    ['lfi','local file inclusion'],['rfi','remote file inclusion'],['path traversal','directory traversal'],
+    ['ssrf','server side request forgery','server-side request forgery'],
+    ['ssti','server side template injection','server-side template injection'],
+    ['xxe','xml external entity'],['idor','insecure direct object reference'],
+    ['csrf','cross site request forgery','cross-site request forgery'],['dos','denial of service'],
+    ['deserialization','insecure deserialization','object injection'],
+    ['auth bypass','authentication bypass'],['info leak','information disclosure','information leak']];
+  // every word of an alternative must be in the haystack (AND); the term matches if any alternative does
+  function allWords(hay,alt){var w=alt.split(/\s+/);for(var i=0;i<w.length;i++){if(w[i]&&hay.indexOf(w[i])<0)return false;}return true;}
+  function termHit(hay,t){
+    if(!t)return true;
+    var alts=[t];
+    SYN.forEach(function(g){if(g.indexOf(t)>=0)g.forEach(function(o){if(o!==t)alts.push(o);});});
+    for(var i=0;i<alts.length;i++){if(allWords(hay,alts[i]))return true;}
+    return false;
+  }
   var more=document.getElementById('more'), limit=5;   // rows on screen until the reader asks for all
   var param={type:'type',severity:'severity',difficulty:'level'};   // URL names: ?q=&type=&severity=&level=&sort=
   function active(){var a={};pills.forEach(function(p){if(p.classList.contains('on'))(a[p.dataset.facet]=a[p.dataset.facet]||[]).push(p.dataset.val);});return a;}
@@ -848,29 +867,45 @@ def render_home(ts):
     list.forEach(function(c){grid.appendChild(c);});
   }
   function apply(){
-    var term=(q.value||'').trim().toLowerCase(), f=active(), n=0;
+    var term=(q.value||'').trim().toLowerCase(), f=active(), n=0, tm=0;
     [].forEach.call(grid.children,function(c){   // in the order on screen, so the limit keeps the top rows
-      var ok=true;
-      if(term && c.dataset.hay.indexOf(term)<0) ok=false;
+      var hit=termHit(c.dataset.hay,term);
+      if(hit)tm++;                               // matches the term alone, before facet filters
+      var ok=hit;
       if(ok) for(var k in f){ if(f[k].indexOf(c.dataset[map[k]])<0){ok=false;break;} }
       c.style.display=ok&&n<limit?'':'none'; if(ok)n++;
     });
     more.hidden=n<=limit; more.textContent='Show all '+n+' labs';
-    shown.textContent=n; showEmpty(n); sync();
+    shown.textContent=n; showEmpty(n,tm); sync();
     document.getElementById('clear').hidden=!term&&!Object.keys(f).length;   // nothing to clear: no button
     document.body.classList.toggle('searching',!!term);   // results move up under the search box
   }
-  var em=document.getElementById('empty'), et=document.getElementById('empty-t'), er=document.getElementById('empty-request');
-  function showEmpty(n){
+  var em=document.getElementById('empty'), et=document.getElementById('empty-t'), er=document.getElementById('empty-request'),
+      ed=document.querySelector('.empty-d'), ereq=er.closest('li'), ec=document.getElementById('empty-clear');
+  function showEmpty(n,tm){
     em.hidden=n>0; if(n>0)return;
     var t=q.value.trim(), quoted='\u201c'+t+'\u201d';
+    var box=document.getElementById('empty-suggest'); box.textContent='';
+    if(t&&tm>0){   // the term does match labs; active filters hide them, so the lab is not missing
+      et.textContent=tm+(tm===1?' lab matches ':' labs match ')+quoted+', but your filters hide '+(tm===1?'it':'them')+'.';
+      ed.textContent='Clear the filters to see '+(tm===1?'it':'them')+'.';
+      if(ereq)ereq.hidden=true;                 // do not offer to request a lab that exists
+      ec.textContent='Clear filters'; ec.dataset.mode='filters';
+      return;
+    }
+    if(ereq)ereq.hidden=false;
+    ec.textContent='Clear search and filters'; ec.dataset.mode='';
+    ed.textContent='Check the ID, or try a product name, CVE or tag. If the lab does not exist yet, ask for it.';
     et.textContent=t?'No labs match '+quoted+'.':'No labs match these filters.';
     er.href=VT_REQ.issues+'?'+new URLSearchParams({title:'[Lab request] '+t, body:VT_REQ.body.replace('{q}', t?' for '+quoted:'')});
     er.textContent=t?'Request '+quoted+' as a lab':'Request a lab';
-    var box=document.getElementById('empty-suggest'); box.textContent='';
     if(t) vtSuggest(t,function(x){ if(x&&!em.hidden&&q.value.trim()===t) box.appendChild(vtSuggestCard(x)); });
   }
-  document.getElementById('empty-clear').addEventListener('click',function(){document.getElementById('clear').click();q.focus();});
+  ec.addEventListener('click',function(){
+    if(ec.dataset.mode==='filters'){ pills.forEach(function(p){setPill(p,false);}); apply(); }   // keep the term
+    else { document.getElementById('clear').click(); }
+    q.focus();
+  });
   // restore a shared / returning view
   var u=new URLSearchParams(location.search);
   if(u.get('q'))q.value=u.get('q');
@@ -1048,17 +1083,31 @@ def rss_feed(order):
         name = str(info.get('name') or did)
         title = lab_heading(t)
         body = meta_desc(info.get('description'), 400) or name
-        cats = [info.get('type', 'Lab')] + ([sev_of(t)] if sev_of(t) else [])
+        sev = sev_of(t); cats = [info.get('type', 'Lab')] + ([sev] if sev else [])
+        author = str(info.get('author') or 'omarkurt')
+        score = (info.get('cvss') or {}).get('score'); aff = info.get('affected_versions') or []
+        # rich HTML body so feed readers show the facts and the run command, not just one line
+        facts = [f'<li><strong>Type:</strong> {x(info.get("type", "Lab"))}</li>']
+        if sev: facts.append(f'<li><strong>Severity:</strong> {x(sev)}' + (f' (CVSS {x(score)})' if score else '') + '</li>')
+        if info.get('cve'): facts.append(f'<li><strong>CVE:</strong> {x(info["cve"])}</li>')
+        if aff: facts.append('<li><strong>Affected:</strong> ' + x(', '.join(str(a) for a in aff[:4])) + '</li>')
+        rich = (f'<p>{x(body)}</p><ul>' + ''.join(facts) + '</ul>'
+                f'<p>Run it locally:</p><pre><code>vt start {x(tid)}</code></pre>'
+                f'<p><a href="{x(url)}">Open the lab page</a></p>').replace(']]>', ']]&gt;')
         items.append('    <item>\n'
                      f'      <title>{x(title)}</title>\n      <link>{x(url)}</link>\n'
                      f'      <guid isPermaLink="true">{x(url)}</guid>\n'
+                     f'      <dc:creator>{x(author)}</dc:creator>\n'
                      + (f'      <pubDate>{rfc822(t)}</pubDate>\n' if rfc822(t) else '')
                      + ''.join(f'      <category>{x(c)}</category>\n' for c in cats)
                      + f'      <description>{x(body + " Run it: vt start " + tid)}</description>\n'
+                     f'      <content:encoded><![CDATA[{rich}]]></content:encoded>\n'
                      '    </item>\n')
     newest = next((rfc822(t) for t in order if rfc822(t)), '')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n  <channel>\n'
+            '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"'
+            ' xmlns:content="http://purl.org/rss/1.0/modules/content/"'
+            ' xmlns:dc="http://purl.org/dc/elements/1.1/">\n  <channel>\n'
             f'    <title>{BRAND}: new labs</title>\n    <link>{SITE}/</link>\n'
             f'    <description>{x(HOME_DESC)}</description>\n    <language>en</language>\n'
             + (f'    <lastBuildDate>{newest}</lastBuildDate>\n' if newest else '')
