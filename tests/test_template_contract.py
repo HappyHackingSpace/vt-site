@@ -126,7 +126,8 @@ class TemplateContract(unittest.TestCase):
         rail = build.render_detail(t).split('<aside>')[1].split('</aside>')[0]
         for label in ('Type', 'Difficulty'):
             self.assertNotIn(f'<dt>{label}</dt>', rail)
-        self.assertIn('<dt>CVSS v3.1</dt><dd class="">CVSS:3.1/AV:N</dd>', rail)
+        # the vector carries a <wbr> after each "/" so it wraps only at metric boundaries
+        self.assertIn('<dt>CVSS v3.1</dt><dd class="">CVSS:3.1/<wbr>AV:N</dd>', rail)
         self.assertNotIn('9.8', rail)
 
     def test_long_text_is_reflowed_but_indented_blocks_stay(self):
@@ -135,6 +136,14 @@ class TemplateContract(unittest.TestCase):
         page = build.render_detail(t)
         self.assertIn('<p>first line second <code class="ic">line</code></p>', page)
         self.assertIn('<div class="mll">1. step\n   more</div>', page)
+
+    def test_bare_urls_and_post_install_render_as_inline_code(self):
+        t = template()
+        t['impact'] = 'reachable at http://127.0.0.1:8089 on the lab host'
+        t['post-install'] = ['Run: curl http://127.0.0.1:8089/']
+        page = build.render_detail(t)
+        self.assertIn('<code class="ic">http://127.0.0.1:8089</code>', page)      # bare URL in prose
+        self.assertIn('<li>Run: curl <code class="ic">http://127.0.0.1:8089/</code></li>', page)  # setup-note URL
 
     def test_contribute_links_are_in_the_top_bar_only(self):
         page = build.render_detail(template())

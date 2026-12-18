@@ -285,6 +285,8 @@ section.doc p { max-width: 68ch; margin: 0 0 1.1em; text-wrap: pretty; }
 section.doc > :last-child { margin-bottom: 0; }
 
 pre.code { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; overflow-x: auto; font-family: var(--mono); font-size: .82rem; line-height: 1.7; color: var(--text); margin: .5rem 0 .9rem; }
+/* code blocks inside a lab section wrap long lines (e.g. a huge serialized payload) instead of scrolling far right */
+.doc pre.code { white-space: pre-wrap; overflow-wrap: anywhere; }
 pre.code .c-method { color: var(--accent); font-weight: 600; }
 pre.code .c-path { color: var(--bright); }
 pre.code .c-ver { color: var(--faint); }
@@ -315,7 +317,7 @@ ul.plain li { margin: .3rem 0; }
 .spec .srow dd { margin: 0; color: var(--bright); font-family: var(--mono); font-size: .8rem; text-align: right; overflow-wrap: anywhere; }
 .spec .srow dd.plain { font-family: var(--sans); font-size: .9rem; }
 .spec .srow.wide { grid-template-columns: 1fr; gap: .3rem; }   /* long values (CVSS vector) get the full width */
-.spec .srow.wide dd { text-align: left; font-size: .74rem; line-height: 1.55; }
+.spec .srow.wide dd { text-align: left; font-size: .74rem; line-height: 1.55; overflow-wrap: normal; word-break: normal; }   /* long vectors break only at the <wbr> after each "/" */
 .meta-inline { max-width: 32.5rem; }
 .meta-inline .srow dd { text-align: left; }
 
