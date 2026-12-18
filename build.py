@@ -270,7 +270,7 @@ HEAD = """<!DOCTYPE html>
 <link rel="manifest" href="/site.webmanifest">
 <link rel="alternate" type="application/rss+xml" title="Vulnerable Target: new labs" href="/feed.xml">
 <meta name="theme-color" content="#0F1217">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <link rel="canonical" href="{canonical}">
@@ -286,63 +286,91 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..600&display=swap">
 <link rel="stylesheet" href="{css}">
-{extra}</head>
+<!--prefs-->{extra}</head>
 <body>
 """
 
 YEAR = __import__('datetime').date.today().year
 
-MATRIX_JS = """<script>
+MARK = ('<svg viewBox="0 0 48 48" fill="none"><circle class="ok-disc" cx="24" cy="24" r="18"/>'
+        '<circle class="ok-ring" cx="24" cy="24" r="13.5" stroke-width="2.3"/>'
+        '<circle class="ok-ring" cx="24.6" cy="24.6" r="9" stroke-width="2.1"/>'
+        '<circle class="ok-ring" cx="25.2" cy="25.2" r="5" stroke-width="1.9"/>'
+        '<circle class="ok-core" cx="25.6" cy="25.6" r="3"/></svg>')
+
+def dot_mark():
+    """The onion mark drawn in dots, for the home hero: four rings of dots around the red core, each ring
+    off-centre like the solid mark's. The rings are separate groups so the stylesheet can turn them."""
+    from math import cos, sin, pi
+    out = ''
+    for k, (c, r, n) in enumerate(((24, 20.6, 28), (24.4, 15.6, 21), (24.8, 10.6, 14), (25.2, 5.8, 8))):
+        dots = ''.join(f'<circle cx="{c + r * cos(2 * pi * i / n):.2f}" cy="{c + r * sin(2 * pi * i / n):.2f}" r="1.1"/>'
+                       for i in range(n))
+        out += f'<g class="dm-ring dm-r{k}" style="transform-origin:{c}px {c}px">{dots}</g>'
+    return ('<svg class="dotmark" viewBox="0 0 48 48" aria-hidden="true">' + out
+            + '<circle class="dm-core" cx="25.6" cy="25.6" r="2.7" style="transform-origin:25.6px 25.6px"/></svg>')
+
+def typed(text, start=0):
+    """Each character in its own span with its place in the typing order (the stylesheet types them in)."""
+    return ''.join(c if c == ' ' else f'<span class="ch" style="--i:{start + i}">{e(c)}</span>' for i, c in enumerate(text))
+
+# Runs in <head>, before the stylesheet paints: the saved theme, text size and contrast are set on <html>,
+# so a returning reader never sees the default flash first. Dark is the default theme.
+PREFS_JS = """<script>(function(){var d=document.documentElement;d.classList.add('js');try{var s=localStorage,m=s.getItem('vt-mode'),z=parseFloat(s.getItem('vt-scale'));
+if(m==='light'||m==='dark')d.setAttribute('data-mode',m);if(z>1&&z<=2)d.style.setProperty('--reading-scale',z);
+if(s.getItem('vt-contrast')==='1')d.setAttribute('data-contrast','');}catch(e){}})();</script>
+"""
+
+# top bar of every page: brand, the few site links, reading settings and the theme switch
+HEADER = """<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="top-in">
+  <a class="brand" href="{root}" aria-label="Vulnerable Target, home"><span class="mk" aria-hidden="true">{mark}</span><span aria-hidden="true">vulnerable<span class="brand-2">target</span></span></a>
+  <nav class="topnav" aria-label="Site">
+    <a class="tl" href="{root}#labs">Labs</a>
+    <a class="tl" href="https://github.com/HappyHackingSpace/vt" target="_blank" rel="noopener">vt CLI</a>
+    <a class="tl" href="https://github.com/HappyHackingSpace/vt-templates" target="_blank" rel="noopener">Templates</a>
+    <a class="tl" href="/feed.xml">RSS</a>
+    <button type="button" class="ibtn needs-js" id="read-btn" aria-label="Reading settings" aria-expanded="false" aria-controls="read-panel">Aa</button>
+    <button type="button" class="ibtn needs-js" id="mode-btn" aria-label="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+  </nav>
+  <div class="readpanel" id="read-panel" hidden>
+    <p class="rp-h" id="rp-size">Text size</p>
+    <div class="rp-row" role="group" aria-labelledby="rp-size"><button type="button" data-scale="1" aria-pressed="true">100%</button><button type="button" data-scale="1.25" aria-pressed="false">125%</button><button type="button" data-scale="1.5" aria-pressed="false">150%</button><button type="button" data-scale="2" aria-pressed="false">200%</button></div>
+    <button type="button" class="rp-toggle" id="contrast-btn" aria-pressed="false">High contrast <span>off</span></button>
+  </div>
+</div></header>
+"""
+
+def head(root, **kw):
+    """<head> plus the top bar. root is the path back to the site root from the page ('./', '../' or '/')."""
+    return HEAD.format(**kw).replace('<!--prefs-->', PREFS_JS) + HEADER.replace('{root}', root).replace('{mark}', MARK)
+
+UI_JS = """<script>
 (function(){
-  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  var c=document.getElementById('hero-matrix'); if(!c)return;
-  var ctx=c.getContext('2d'), hero=c.parentElement, drops=[], cols=0, fs=14;
-  var chars='アイウエオカキクケサシスセソ0123456789ABCDEF<>{}[]=/\\\\'.split('');
-  // under the magnetic cursor, glyphs flip to letters of the brand words
-  // under the cursor each column spells these words top to bottom, one letter per row (the gap is a blank row)
-  var brand='HHS HAPPYHACKINGSPACE VT VULNERABLETARGET   '.split(''), spell=[];
-  function col(){var s=getComputedStyle(document.documentElement);
-    return {m:s.getPropertyValue('--matrix').trim()||'232,56,74',
-            a:parseFloat(s.getPropertyValue('--matrix-alpha'))||0.4,
-            bg:s.getPropertyValue('--bg').trim()||'#0F1217',
-            hi:s.getPropertyValue('--matrix-hi').trim()||'210,224,240'};}
-  var C=col();
-  function size(){c.width=window.innerWidth; c.height=window.innerHeight;
-    cols=Math.ceil(c.width/fs); drops=[]; for(var i=0;i<cols;i++)drops[i]=Math.random()*(-c.height/fs);}
-  size(); window.addEventListener('resize',size);
-  var mx=-9999,my=-9999,R=200;
-  // magnetic cursor: only in the background / margins; disabled while the cursor is over a readable region
-  window.addEventListener('mousemove',function(ev){
-    var t=ev.target;
-    if(t && t.closest && t.closest('.main, aside, footer, .filterbar, .card')){ mx=-9999; my=-9999; return; }
-    mx=ev.clientX; my=ev.clientY;
-  });
-  window.addEventListener('mouseout',function(ev){if(!ev.relatedTarget){mx=-9999;my=-9999;}});
-  function draw(){
-    ctx.fillStyle='rgba('+hexToRgb(C.bg)+',0.08)'; ctx.fillRect(0,0,c.width,c.height);
-    ctx.font=fs+'px JetBrains Mono, monospace';
-    for(var i=0;i<drops.length;i++){
-      var ch=chars[Math.floor(Math.random()*chars.length)];
-      var x=i*fs, y=drops[i]*fs;
-      var fade=Math.max(0.15, 1-(y/c.height));
-      var a=C.a*fade, col=C.m;
-      if(mx>-9000){ var dx=mx-x, dy=my-y, d=Math.sqrt(dx*dx+dy*dy);
-        if(d<R){ var tt=1-d/R, pull=tt*tt*0.55;   // glyphs bend toward the cursor
-          x+=dx*pull; y+=dy*pull*0.2;              // keep rows in order so the spelled words stay readable
-          a=Math.min(1, a+tt*0.8); col=C.hi;       // highlight (theme-aware), not red
-          if(spell[i]==null||drops[i]<spell[i]) spell[i]=drops[i];       // column entered the field: start the words
-          ch=brand[Math.floor(drops[i]-spell[i])%brand.length]; } else spell[i]=null; } else spell[i]=null;
-      ctx.fillStyle='rgba('+col+','+a+')';
-      ctx.fillText(ch, x, y);
-      if(y>c.height && Math.random()>0.975) drops[i]=0;
-      drops[i]++;
-    }
+  var d=document.documentElement, mb=document.getElementById('mode-btn'), rb=document.getElementById('read-btn'),
+      rp=document.getElementById('read-panel'), cb=document.getElementById('contrast-btn'),
+      tc=document.querySelector('meta[name="theme-color"]');
+  function save(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+  function mode(){return d.getAttribute('data-mode')==='light'?'light':'dark';}
+  function paint(){
+    mb.setAttribute('aria-label','Switch to '+(mode()==='dark'?'light':'dark')+' theme');
+    if(tc)tc.content=getComputedStyle(d).getPropertyValue('--bg').trim();
+    var z=parseFloat(d.style.getPropertyValue('--reading-scale'))||1;
+    [].forEach.call(rp.querySelectorAll('[data-scale]'),function(b){b.setAttribute('aria-pressed',parseFloat(b.getAttribute('data-scale'))===z?'true':'false');});
+    var hc=d.hasAttribute('data-contrast'); cb.setAttribute('aria-pressed',hc?'true':'false'); cb.lastElementChild.textContent=hc?'on':'off';
   }
-  function hexToRgb(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(function(x){return x+x;}).join('');
-    var n=parseInt(h,16);return ((n>>16)&255)+','+((n>>8)&255)+','+(n&255);}
-  setInterval(draw,55);   // continuous rain (prefers-reduced-motion still skips it entirely, above)
+  function open(on){rp.hidden=!on; rb.setAttribute('aria-expanded',on?'true':'false');}
+  mb.addEventListener('click',function(){var m=mode()==='dark'?'light':'dark'; d.setAttribute('data-mode',m); save('vt-mode',m); paint();});
+  rb.addEventListener('click',function(){open(rp.hidden);});
+  document.addEventListener('click',function(ev){if(!rp.hidden&&!rp.contains(ev.target)&&!rb.contains(ev.target))open(false);});
+  document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&!rp.hidden){open(false);rb.focus();}});
+  rp.addEventListener('click',function(ev){var b=ev.target.closest('[data-scale]'); if(!b)return;
+    d.style.setProperty('--reading-scale',b.getAttribute('data-scale')); save('vt-scale',b.getAttribute('data-scale')); paint();});
+  cb.addEventListener('click',function(){var on=!d.hasAttribute('data-contrast');
+    if(on)d.setAttribute('data-contrast','');else d.removeAttribute('data-contrast'); save('vt-contrast',on?'1':'0'); paint();});
+  paint();
 })();
 </script>
 """
@@ -350,7 +378,7 @@ MATRIX_JS = """<script>
 FOOTER = """<footer><div class="wrap">
   <div class="fgrid">
     <div class="fbrand">
-      <a class="brand" href="{root}"><span class="mk" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><circle class="ok-disc" cx="24" cy="24" r="18"/><circle class="ok-ring" cx="24" cy="24" r="13.5" stroke-width="2.3"/><circle class="ok-ring" cx="24.6" cy="24.6" r="9" stroke-width="2.1"/><circle class="ok-ring" cx="25.2" cy="25.2" r="5" stroke-width="1.9"/><circle class="ok-core" cx="25.6" cy="25.6" r="3"/></svg></span> Vulnerable Target</a>
+      <a class="brand" href="{root}"><span class="mk" aria-hidden="true">{mark}</span><span>Vulnerable Target</span></a>
       <p>Reproducible vulnerable labs for learning, research and tool testing.</p>
     </div>
     <div class="fcol">
@@ -373,7 +401,7 @@ FOOTER = """<footer><div class="wrap">
       <img class="hhs-logo" src="https://github.com/HappyHackingSpace.png" alt="" width="18" height="18" loading="lazy">
       HappyHackingSpace
     </a>
-    <span class="copyr"><span class="mk mk-sm" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><circle class="ok-disc" cx="24" cy="24" r="18"/><circle class="ok-ring" cx="24" cy="24" r="13.5" stroke-width="2.3"/><circle class="ok-ring" cx="24.6" cy="24.6" r="9" stroke-width="2.1"/><circle class="ok-ring" cx="25.2" cy="25.2" r="5" stroke-width="1.9"/><circle class="ok-core" cx="25.6" cy="25.6" r="3"/></svg></span>&copy; {year} Vulnerable Target</span>
+    <span class="copyr"><span class="mk mk-sm" aria-hidden="true">{mark}</span>&copy; {year} Vulnerable Target</span>
   </div>
 </div></footer>
 """
@@ -556,7 +584,7 @@ def render_detail(t, related=(), newer=None, older=None):
     md = t.get('metadata')
     if isinstance(md, dict) and md:
         rows = ''.join(f'<div class="srow"><dt>{e(k)}</dt><dd>{e(v if isinstance(v,(str,int,float)) else json.dumps(v))}</dd></div>' for k, v in md.items())
-        secs.append(('metadata', 'Metadata', f'<div class="spec meta-inline">{rows}</div>'))
+        secs.append(('metadata', 'Metadata', f'<dl class="spec meta-inline">{rows}</dl>'))
 
     refs = refs_of(t)
     if refs:
@@ -576,19 +604,21 @@ def render_detail(t, related=(), newer=None, older=None):
 
     ogimg = f"{SITE}/og/{tid}.png" if og else f"{SITE}/og-image.png"
     mdesc = meta_desc(desc) or meta_desc(f'{name}: a reproducible vulnerable lab. Run it locally with vt start --id {tid}.')
-    out = HEAD.format(title=e(title), desc=e(mdesc), canonical=e(canonical),
-                      ogtype='article', css='../assets/app.css', ogimg=e(ogimg),
-                      extra=lab_jsonld(t, canonical, ogimg, mdesc))
-    out += '<main id="main" class="wrap">'
-    out += f'<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Targets</a> / <span aria-current="page">{e(did)}</span></nav>'
-    out += '<div class="detail"><div class="main">'
-    out += ('<div class="dhero"><canvas id="hero-matrix" aria-hidden="true"></canvas><div class="dhero-in">'
+    out = head('../', title=e(title), desc=e(mdesc), canonical=e(canonical),
+               ogtype='article', css='../assets/app.css', ogimg=e(ogimg),
+               extra=lab_jsonld(t, canonical, ogimg, mdesc))
+    out += '<main id="main"><div class="frame">'
+    out += ('<header class="dhero dots marks">'
+            f'<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Targets</a> / <span aria-current="page">{e(did)}</span></nav>'
             f'<div class="catno">{e(did)}</div>'
-            f'<h1>{e(name)}</h1><div class="chips">{"".join(chips)}</div></div></div>')
-    out += (f'<div class="runblock"><h2>Run this lab</h2>{render_run(tid)}'
+            f'<h1>{e(name)}</h1><div class="chips">{"".join(chips)}</div>'
+            f'<div class="runblock"><h2>Run this lab</h2>{render_run(tid)}'
             f'<p class="runhelp">Lab not starting or behaving wrong? '
-            f'<a href="{e(issue_url(t))}" target="_blank" rel="noopener">Report a problem with this lab</a></p></div>')
-    out += sections_html
+            f'<a href="{e(issue_url(t))}" target="_blank" rel="noopener">Report a problem with this lab</a></p></div>'
+            '</header>')
+    out += f'<div class="detail"><div class="main">{sections_html}</div>'
+    out += f'<aside><dl class="spec">{"".join(spec)}</dl>'
+    out += f'<nav class="toc" aria-labelledby="toc-h"><h2 id="toc-h">On this page</h2>{"".join(toc)}</nav></aside></div>'
     pager = ''
     for o, rel, cls, key in ((newer, 'prev', 'pg-newer', 'Newer lab'), (older, 'next', 'pg-older', 'Older lab')):
         if o:
@@ -597,11 +627,8 @@ def render_detail(t, related=(), newer=None, older=None):
                       f'<span class="pg-t"><span class="catno">{e(od)}</span> {e(o.get("info", {}).get("name", o["id"]))}</span></a>')
     if pager:
         out += f'<nav class="pager" aria-label="Browse labs">{pager}</nav>'
-    out += '</div>'  # main
-    out += f'<aside><div class="spec">{"".join(spec)}</div>'
-    out += f'<nav class="toc" aria-labelledby="toc-h"><h2 id="toc-h">On this page</h2>{"".join(toc)}</nav></aside>'
-    out += '</div></main>'  # detail, main.wrap
-    out += FOOTER.format(root='../', year=YEAR) + MATRIX_JS + COPY_JS + '</body></html>'
+    out += '</div></main>'  # frame, main
+    out += FOOTER.format(root='../', year=YEAR, mark=MARK) + COPY_JS + UI_JS + '</body></html>'
     return out
 
 # ---------------- home ----------------
@@ -610,31 +637,34 @@ def render_home(ts):
     def bump(cat, key):
         counts.setdefault(cat, {}); counts[cat][key] = counts[cat].get(key, 0) + 1
 
-    cards = []
-    for i, t in enumerate(newest_first(ts)):
+    order = newest_first(ts)
+    tag_n = {}
+    rows = []
+    for i, t in enumerate(order):
         tid = t['id']; did = disp_id(tid); info = t.get('info', {})
         sev = sev_of(t); typ = info.get('type', 'Lab'); diff = info.get('difficulty', '')
-        cat = t.get('category', ''); yr = year_of(t)
+        yr = year_of(t)
         bump('type', typ)
         if sev: bump('severity', sev)
         if diff: bump('difficulty', diff)
         if yr: bump('year', yr)
         tags = info.get('tags') or []
+        for tg in tags: tag_n[tg] = tag_n.get(tg, 0) + 1
         hay = ' '.join([tid, did, info.get('name', ''), info.get('cve', ''), ' '.join(tags), ' '.join(info.get('targets') or [])]).lower()
-        accent = f'sev-{sev}' if sev else f'ty-{typ.lower()}'
         chips = (f'<span class="sev sev-{e(sev)}">{e(sev.upper())}</span>' if sev else '') \
             + f'<span class="type">{e(typ)}</span>' \
             + (f'<span class="diff diff-{e(diff)}">{e(diff)}</span>' if diff else '')
         taghtml = ''.join(f'<span class="tag">{e(tg)}</span>' for tg in tags[:3])
         new = '<span class="new">New</span>' if is_new(t) else ''
-        cards.append(
-            f'<a class="card acc-{accent}" href="{e(did)}/" data-type="{e(typ)}" data-diff="{e(diff)}" '
+        rows.append(
+            f'<a class="lab" href="{e(did)}/" data-type="{e(typ)}" data-diff="{e(diff)}" '
             f'data-sev="{e(sev)}" data-year="{e(yr)}" data-hay="{e(hay)}" '
             f'data-i="{i}" data-rank="{SEV_RANK.get(sev, 0)}" data-id="{e(did.lower())}">'
-            f'<div class="card-top"><span class="catno">{e(did)}</span>{new}<span class="yr">{e(yr or cat)}</span></div>'
-            f'<div class="card-title">{e(info.get("name", tid))}</div>'
-            f'<div class="card-chips">{chips}</div>'
-            f'<div class="card-tags">{taghtml}</div></a>')
+            f'<span class="lab-id"><span class="catno">{e(did)}</span>{new}</span>'
+            f'<span class="lab-main"><span class="lab-title">{e(info.get("name", tid))}</span>'
+            f'<span class="lab-tags">{taghtml}</span></span>'
+            f'<span class="lab-meta">{chips}</span>'
+            '<span class="lab-go" aria-hidden="true">&rarr;</span></a>')
 
     def pills(cat, order=None):
         d = counts.get(cat, {})
@@ -650,47 +680,78 @@ def render_home(ts):
     bench_n = counts.get('type', {}).get('Benchmark', 0)
     lab_n = counts.get('type', {}).get('Lab', 0)
 
-    out = HEAD.format(title=f'{BRAND}: vulnerable labs you start with one command',
-                      desc=e(HOME_DESC), canonical=SITE + '/', ogtype='website', css='assets/app.css',
-                      ogimg=SITE + '/og-image.png',
-                      extra='<link rel="alternate" type="application/json" href="/labs.json" title="Lab catalog">\n'
-                            + jsonld(WEBSITE, ORG))
-    out += '<main id="main">'
-    out += ('<section class="hero"><canvas id="hero-matrix" aria-hidden="true"></canvas><div class="wrap">'
-            '<div class="hero-copy">'
+    # example searches under the box: the newest CVE, then the two most used tags that still narrow the list
+    tries = [c for c in [next((t['info']['cve'] for t in order if t.get('info', {}).get('cve')), '')] if c]
+    tries += sorted((tg for tg, n in tag_n.items() if 2 <= n <= total * 0.25), key=lambda tg: (-tag_n[tg], tg))[:2]
+    tryhtml = ''.join(f'<button type="button" class="try" data-try="{e(x)}">{e(x)} <span aria-hidden="true">&nearr;</span></button>' for x in tries)
+
+    # newest lab, shown in full under the numbers: what it is, and the command and request that prove it
+    feature = ''
+    if order:
+        t = order[0]; tid = t['id']; did = disp_id(tid); info = t.get('info', {}); sev = sev_of(t)
+        score = (info.get('cvss') or {}).get('score', '')
+        fchips = (f'<span class="sev sev-{e(sev)}">{e(sev.upper())}{(" " + e(score)) if score != "" else ""}</span>' if sev else '') \
+            + f'<span class="type">{e(info.get("type", "Lab"))}</span>' \
+            + (f'<span class="diff diff-{e(info["difficulty"])}">{e(info["difficulty"])}</span>' if info.get('difficulty') else '') \
+            + (f'<span class="type">{e(ref_id(t))}</span>' if ref_id(t) else '') \
+            + ''.join(f'<span class="tag">{e(tg)}</span>' for tg in (info.get('tags') or [])[:3])
+        req = next((str(v['request']) for v in findings_of(t) if v.get('request')), '')
+        term = f'<span class="sigil">$</span> vt start --id {e(tid)}'
+        if req:
+            term += '\n\n' + hl_http('\n'.join(req.rstrip().split('\n')[:10]))
+        summary = meta_desc(info.get('description'), 180).replace('`', '')
+        ref = ref_id(t); fname = str(info.get('name', tid))
+        if ref:
+            fname = re.sub(r'\s*\(' + re.escape(ref) + r'\)\s*$', '', fname) or fname   # the ID is in the chips
+        feature = ('<section class="feature"><div class="feat-copy"><p class="eyebrow">Newest lab</p>'
+                   f'<p class="catno">{e(did)}</p><h2>{e(fname)}</h2>'
+                   f'<div class="chips">{fchips}</div>'
+                   + (f'<p class="feat-d">{e(summary)}</p>' if summary else '')
+                   + f'<a class="btn" href="{e(did)}/">View lab <span aria-hidden="true">&rarr;</span></a></div>'
+                   '<div class="term"><div class="term-h"><span>terminal</span>'
+                   f'<button class="copy" data-copy="vt start --id {e(tid)}">copy</button></div>'
+                   f'<pre class="code">{term}</pre></div></section>')
+
+    out = head('./', title=f'{BRAND}: vulnerable labs you start with one command',
+               desc=e(HOME_DESC), canonical=SITE + '/', ogtype='website', css='assets/app.css',
+               ogimg=SITE + '/og-image.png',
+               extra='<link rel="alternate" type="application/json" href="/labs.json" title="Lab catalog">\n'
+                     + jsonld(WEBSITE, ORG))
+    out += '<main id="main"><div class="frame">'
+    out += ('<section class="hero dots marks">'
+            f'<p class="hero-cmd" aria-hidden="true">{dot_mark()}<span class="cmd">{typed("vt start")} '
+            f'<span class="bar">|</span> <span class="flag">{typed("--id", 9)}</span></span></p>'
             '<h1>Spin up a vulnerable target from your terminal.</h1>'
             '<p class="lead">Hack and learn on your own machine. Every lab starts with one command.</p>'
-            + render_run('vt-2026-96654') +
-            f'<div class="statline">'
-            f'<span class="stat"><b>{total}</b><span>labs</span></span>'
-            f'<span class="stat"><b>{cve_n}</b><span>CVE repros</span></span>'
-            f'<span class="stat"><b>{bench_n}</b><span>benchmarks</span></span>'
-            f'<span class="stat"><b>{lab_n}</b><span>app labs</span></span>'
-            f'</div></div>'
-            '<div class="hero-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none">'
-            '<circle class="ok-disc" cx="24" cy="24" r="18"/>'
-            '<circle class="ok-ring" cx="24" cy="24" r="13.5" stroke-width="2.3"/>'
-            '<circle class="ok-ring" cx="24.6" cy="24.6" r="9" stroke-width="2.1"/>'
-            '<circle class="ok-ring" cx="25.2" cy="25.2" r="5" stroke-width="1.9"/>'
-            '<circle class="ok-core" cx="25.6" cy="25.6" r="3"/></svg></div>'
-            '</div></section>')
-    out += '<div class="wrap"><div class="filterbar" role="search"><div class="searchwrap"><span class="si" aria-hidden="true">⌕</span>'
-    out += ('<input type="search" id="q" class="bigsearch" aria-label="Search labs" aria-keyshortcuts="/" '
-            'placeholder="Search by id, CVE, product or tag…" autocomplete="off">'
-            '<kbd class="kbdhint" aria-hidden="true">/</kbd></div>')
+            '<div class="searchbox" role="search">'
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
+            '<input type="search" id="q" class="bigsearch" aria-label="Search labs" aria-keyshortcuts="/" '
+            'placeholder="Search by id, CVE, product or tag" autocomplete="off">'
+            '<kbd class="kbdhint" aria-hidden="true">/</kbd>'
+            '<a class="go" href="#labs" aria-label="Go to the results">'
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>'
+            + (f'<p class="tries"><span>Try</span>{tryhtml}</p>' if tryhtml else '')
+            + '</section>')
+    out += ('<section class="stats" aria-label="The registry in numbers">'
+            f'<div class="stat"><b>{total}</b><span>labs</span></div>'
+            f'<div class="stat"><b>{cve_n}</b><span>CVE repros</span></div>'
+            f'<div class="stat"><b>{bench_n}</b><span>benchmarks</span></div>'
+            f'<div class="stat"><b>{lab_n}</b><span>app labs</span></div></section>')
+    out += feature
+    out += '<section class="registry" id="labs">'
+    out += (f'<div class="rhead"><h2>Labs</h2><span class="count" role="status" aria-live="polite" aria-atomic="true"><b id="shown">{total}</b> of {total} labs</span></div>')
     # severity only exists on CVE/advisory labs and level only on benchmarks: say so in the label,
     # otherwise picking one silently hides the other kind
-    out += ('<div class="pillrow">'
+    out += ('<div class="filterbar"><div class="pillrow">'
             + group('type', 'Type')
             + group('severity', 'CVE severity', order=["critical","high","medium","low"])
             + group('difficulty', 'Benchmark level', order=["Easy","Medium","Hard"])
-            + '</div></div>')
-    out += (f'<div class="rhead"><span class="count" role="status" aria-live="polite" aria-atomic="true"><b id="shown">{total}</b> of {total} labs</span>'
+            + '</div>'
             '<div class="rtools"><label class="sortlab" for="sort">Sort</label>'
             '<select id="sort" class="sortsel"><option value="new">Newest</option>'
             '<option value="sev">Severity</option><option value="id">ID</option></select>'
-            f'<button type="button" class="pill clear" id="clear">Clear filters</button></div></div>')
-    out += f'<h2 class="sr">Labs</h2><div class="grid" id="grid">{"".join(cards)}</div>'
+            '<button type="button" class="pill clear" id="clear">Clear filters</button></div></div>')
+    out += f'<div class="grid" id="grid">{"".join(rows)}</div>'
     # empty result: say what matched nothing and give the two ways forward (clear, or ask for the lab)
     out += ('<div class="empty" id="empty" hidden><p class="empty-t" id="empty-t">No labs match these filters.</p>'
             '<p class="empty-d">Check the ID, or try a product name, CVE or tag. If the lab does not exist yet, ask for it.</p>'
@@ -698,14 +759,20 @@ def render_home(ts):
             '<p class="nf-primary"><button type="button" class="btn" id="empty-clear">Clear search and filters</button></p>'
             f'<ul class="nf-more"><li><a id="empty-request" href="{e(ISSUES)}" target="_blank" rel="noopener">Request a lab</a> '
             '<span class="nf-note">opens GitHub</span></li></ul></div>')
+    out += '</section>'
+    out += ('<section class="how"><h2>How a lab reaches you</h2><ol class="howlist">'
+            '<li><h3>Template merged</h3><p>A lab is one index.yaml in vt-templates: the vulnerability, the requests that prove it and how to run it.</p></li>'
+            '<li><h3>Site rebuilds</h3><p>Merging it publishes the lab page here within minutes. No manual step.</p></li>'
+            '<li><h3>One command</h3><p>Pick a lab, copy its ID and start it on your own machine with the vt CLI.</p></li>'
+            '</ol></section>')
     out += SUGGEST_JS
     out += '<script>var VT_REQ=' + json.dumps({'issues': ISSUES, 'body': SEARCH_REQUEST_BODY}).replace('</', '<\\/') + ';</script>'
-    out += '</div></main>'
-    out += FOOTER.format(root='./', year=YEAR)
+    out += '</div></main>'  # frame, main
+    out += FOOTER.format(root='./', year=YEAR, mark=MARK)
     out += """<script>
 (function(){
   var q=document.getElementById('q'), grid=document.getElementById('grid'), sort=document.getElementById('sort'),
-      cards=[].slice.call(document.querySelectorAll('.card')),
+      cards=[].slice.call(document.querySelectorAll('.lab')),
       shown=document.getElementById('shown'), pills=[].slice.call(document.querySelectorAll('.pill[data-facet]'));
   var map={type:'type',severity:'sev',difficulty:'diff'};
   var param={type:'type',severity:'severity',difficulty:'level'};   // URL names: ?q=&type=&severity=&level=&sort=
@@ -735,6 +802,7 @@ def render_home(ts):
       c.style.display=ok?'':'none'; if(ok)n++;
     });
     shown.textContent=n; showEmpty(n); sync();
+    document.body.classList.toggle('searching',!!term);   // results move up under the search box
   }
   var em=document.getElementById('empty'), et=document.getElementById('empty-t'), er=document.getElementById('empty-request');
   function showEmpty(n){
@@ -757,6 +825,11 @@ def render_home(ts):
   sort.addEventListener('change',function(){reorder();sync();});
   pills.forEach(function(p){p.addEventListener('click',function(){setPill(p,!p.classList.contains('on'));apply();});});
   var cl=document.getElementById('clear'); if(cl)cl.addEventListener('click',function(){q.value='';pills.forEach(function(p){setPill(p,false);});apply();});
+  // example searches and the arrow in the search box: run the search, then bring the list into view
+  var labs=document.getElementById('labs');
+  function toLabs(){labs.scrollIntoView({block:'start'});}
+  [].forEach.call(document.querySelectorAll('.try'),function(b){b.addEventListener('click',function(){q.value=b.getAttribute('data-try');apply();});});
+  q.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();toLabs();}});
   // "/" jumps to search from anywhere except a text field
   document.addEventListener('keydown',function(ev){
     var a=document.activeElement;
@@ -765,17 +838,17 @@ def render_home(ts):
   });
 })();
 </script>"""
-    out += MATRIX_JS + COPY_JS + '</body></html>'
+    out += COPY_JS + UI_JS + '</body></html>'
     return out
 
 # ---------------- 404 + legacy URL redirects ----------------
 def render_404():
-    out = HEAD.format(title=f'Not found | {BRAND}', desc='This page does not exist.',
-                      canonical=SITE + '/404', ogtype='website', css='/assets/app.css',
-                      ogimg=SITE + '/og-image.png', extra='<meta name="robots" content="noindex">\n')
+    out = head('/', title=f'Not found | {BRAND}', desc='This page does not exist.',
+               canonical=SITE + '/404', ogtype='website', css='/assets/app.css',
+               ogimg=SITE + '/og-image.png', extra='<meta name="robots" content="noindex">\n')
     from urllib.parse import urlencode
     request = ISSUES + '?' + urlencode({'title': '[Lab request] ', 'body': LAB_REQUEST_BODY.format(url='')})
-    out += ('<main id="main" class="wrap notfound"><p class="catno">404</p>'
+    out += ('<main id="main"><div class="frame"><div class="notfound dots"><p class="catno">404</p>'
             '<h1>This target is not in the registry.</h1>'
             '<p class="lead" id="nf-lead">The link may be old or mistyped. Search the registry by ID, CVE or product, '
             'or ask for the lab to be added.</p>'
@@ -784,8 +857,8 @@ def render_404():
             '<ul class="nf-more"><li id="nf-search-li" hidden><a id="nf-search" href="/">Search the registry</a></li>'
             f'<li><a id="nf-request" href="{e(request)}" target="_blank" rel="noopener">Request a lab</a> '
             '<span class="nf-note">opens GitHub</span></li></ul>'
-            '</main>')
-    out += FOOTER.format(root='/', year=YEAR) + SUGGEST_JS + NOTFOUND_JS + '</body></html>'
+            '</div></div></main>')
+    out += FOOTER.format(root='/', year=YEAR, mark=MARK) + SUGGEST_JS + NOTFOUND_JS + UI_JS + '</body></html>'
     return out
 
 SEARCH_REQUEST_BODY = ('Requested from a registry search with no results{q}.\n\n'
@@ -961,6 +1034,11 @@ def main():
         shutil.copy(cname, os.path.join(DIST, 'CNAME'))
 
     write(os.path.join(DIST, 'index.html'), render_home(ts))
+    if og:   # the site's share image carries today's counts; without Pillow the committed one above stays
+        kinds = [t.get('info', {}).get('type', 'Lab') for t in ts]
+        og.render_home(os.path.join(DIST, 'og-image.png'),
+                       [(len(ts), 'labs'), (kinds.count('CVE'), 'CVE repros'),
+                        (kinds.count('Benchmark'), 'benchmarks'), (kinds.count('Lab'), 'app labs')])
     write(os.path.join(DIST, '404.html'), render_404())
     write(os.path.join(DIST, 'detail.html'), LEGACY_DETAIL)
     urls = [SITE + '/']
@@ -979,7 +1057,7 @@ def main():
             aliases += 1
         if og:
             info = t.get('info', {})
-            og.render_lab(did, tid, info.get('name', tid), sev_of(t), os.path.join(DIST, 'og', f'{tid}.png'))
+            og.render_lab(did, tid, info.get('name', tid), sev_of(t), os.path.join(DIST, 'og', f'{tid}.png'), info=info)
 
     dates = {f'{SITE}/{disp_id(t["id"])}/': iso_date(t.get('added_date')) for t in ts}
     dates[SITE + '/'] = max(d for d in dates.values() if d) if any(dates.values()) else ''
