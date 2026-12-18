@@ -36,6 +36,10 @@ jobs:
           cp vt-templates-data/.assets/templates.json assets/templates.json
           rm -rf vt-templates-data
 
+      # Gate the deploy on the test suite, so a templates-updated event cannot publish a broken build.
+      - name: Run tests
+        run: python3 -m unittest discover -s tests -v
+
       # Static site generator (build.py): home, one pre-rendered page per lab at /VT-…/,
       # redirects for the old /vt-…/ and /detail.html?id= URLs, 404, sitemap, llms.txt, labs.json,
       # icons and per-lab OG images.

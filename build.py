@@ -184,6 +184,13 @@ def lab_jsonld(t, url, ogimg, desc):
         {'@type': 'ListItem', 'position': 2, 'name': did, 'item': url}]}
     return jsonld(art, crumbs, ORG, WEBSITE)
 
+def edit_url(t):
+    """Link to the lab's index.yaml in vt-templates, so a reader can propose a fix on GitHub.
+    Empty when the category (its folder) is unknown, so the link is left out rather than broken."""
+    cat = t.get('category')
+    return f'https://github.com/HappyHackingSpace/vt-templates/blob/main/{cat}/{t["id"]}/index.yaml' if cat else ''
+
+
 def issue_url(t):
     from urllib.parse import urlencode
     tid = t['id']; did = disp_id(tid); name = t.get('info', {}).get('name', tid)
@@ -295,7 +302,7 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=Geist:wght@400..600&family=JetBrains+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=Inter:wght@400..600&family=JetBrains+Mono:wght@400..600&display=swap">
 <link rel="stylesheet" href="{css}?v={css_version}">
 <!--prefs-->{extra}</head>
 <body>
@@ -491,9 +498,10 @@ def render_detail(t, related=(), newer=None, older=None):
 
     # ---- spec rail: every metadata field present ----
     spec = []
-    def srow(k, v, plain=False):
+    def srow(k, v, plain=False, wide=False):
         if v in (None, '', [], {}): return
-        spec.append(f'<div class="srow"><dt>{e(k)}</dt><dd class="{"plain" if plain else ""}">{v}</dd></div>')
+        spec.append(f'<div class="srow{" wide" if wide else ""}"><dt>{e(k)}</dt>'
+                    f'<dd class="{"plain" if plain else ""}">{v}</dd></div>')
     def metrics(m): return f'<div class="metrics">{e(m)}</div>' if m else ''
     # Type, difficulty, severity and score are chips in the header: the rail does not repeat them.
     if info.get('simulated'): srow('Simulated', 'yes')
@@ -504,10 +512,10 @@ def render_detail(t, related=(), newer=None, older=None):
     if cvss.get('metrics'):
         vec = str(cvss['metrics'])                       # the vector names its own version: "CVSS:4.0/AV:N/..."
         ver = re.match(r'CVSS:(\d(?:\.\d)?)', vec)
-        srow('CVSS v' + ver.group(1) if ver else 'CVSS', e(vec))
+        srow(('CVSS v' + ver.group(1)) if ver else 'CVSS', e(vec), wide=True)   # the vector is long: give it a full-width row
     c4 = info.get('cvss_v4') or {}
     if c4.get('score') not in (None, ''):
-        srow('CVSS v4', e(f"{c4.get('score','')} {c4.get('severity','')}".strip()) + metrics(c4.get('metrics', '')))
+        srow('CVSS v4', e(f"{c4.get('score','')} {c4.get('severity','')}".strip()) + metrics(c4.get('metrics', '')), wide=True)
     av = info.get('affected_versions')
     if av: srow('Affected', e(', '.join(av) if isinstance(av, list) else av))
     if info.get('fixed_version'): srow('Fixed', e(info['fixed_version']))
@@ -663,7 +671,9 @@ def render_detail(t, related=(), newer=None, older=None):
             f'<h1>{e(name)}</h1><div class="chips">{"".join(chips)}</div>'
             f'<div class="runblock"><h2>Run this lab</h2>{render_run(tid)}'
             f'<p class="runhelp">Lab not starting or behaving wrong? '
-            f'<a href="{e(issue_url(t))}" target="_blank" rel="noopener">Report a problem with this lab</a></p></div>'
+            f'<a href="{e(issue_url(t))}" target="_blank" rel="noopener">Report a problem with this lab</a>'
+            + (f' · <a href="{e(edit_url(t))}" target="_blank" rel="noopener">Edit this lab on GitHub</a>' if edit_url(t) else '')
+            + '</p></div>'
             '</header>')
     # The contents list starts closed: the reader opens it only to jump to a section.
     contents = (f'<details class="toc"><summary>On this page <span class="toc-n">{len(toc)} sections</span></summary>'
@@ -706,7 +716,7 @@ def render_home(ts):
         if yr: bump('year', yr)
         tags = info.get('tags') or []
         for tg in tags: tag_n[tg] = tag_n.get(tg, 0) + 1
-        hay = ' '.join([tid, did, info.get('name', ''), info.get('cve', ''), ' '.join(tags), ' '.join(info.get('targets') or [])]).lower()
+        hay = ' '.join([tid, did, info.get('name', ''), info.get('cve', ''), ' '.join(tags), ' '.join(info.get('targets') or []), sev, typ, diff]).lower()
         chips = (f'<span class="sev sev-{e(sev)}">{e(sev.upper())}</span>' if sev else '') \
             + f'<span class="type">{e(typ)}</span>' \
             + (f'<span class="diff diff-{e(diff)}">{e(diff)}</span>' if diff else '')
@@ -828,6 +838,25 @@ def render_home(ts):
       cards=[].slice.call(document.querySelectorAll('.lab')),
       shown=document.getElementById('shown'), pills=[].slice.call(document.querySelectorAll('.pill[data-facet]'));
   var map={type:'type',severity:'sev',difficulty:'diff'};
+  // search synonyms: typing any term in a group also finds labs that use the others
+  var SYN=[['sqli','sql injection'],['xss','cross site scripting','cross-site scripting'],
+    ['rce','remote code execution','command injection','command execution','os command injection'],
+    ['lfi','local file inclusion'],['rfi','remote file inclusion'],['path traversal','directory traversal'],
+    ['ssrf','server side request forgery','server-side request forgery'],
+    ['ssti','server side template injection','server-side template injection'],
+    ['xxe','xml external entity'],['idor','insecure direct object reference'],
+    ['csrf','cross site request forgery','cross-site request forgery'],['dos','denial of service'],
+    ['deserialization','insecure deserialization','object injection'],
+    ['auth bypass','authentication bypass'],['info leak','information disclosure','information leak']];
+  // every word of an alternative must be in the haystack (AND); the term matches if any alternative does
+  function allWords(hay,alt){var w=alt.split(/\s+/);for(var i=0;i<w.length;i++){if(w[i]&&hay.indexOf(w[i])<0)return false;}return true;}
+  function termHit(hay,t){
+    if(!t)return true;
+    var alts=[t];
+    SYN.forEach(function(g){if(g.indexOf(t)>=0)g.forEach(function(o){if(o!==t)alts.push(o);});});
+    for(var i=0;i<alts.length;i++){if(allWords(hay,alts[i]))return true;}
+    return false;
+  }
   var more=document.getElementById('more'), limit=5;   // rows on screen until the reader asks for all
   var param={type:'type',severity:'severity',difficulty:'level'};   // URL names: ?q=&type=&severity=&level=&sort=
   function active(){var a={};pills.forEach(function(p){if(p.classList.contains('on'))(a[p.dataset.facet]=a[p.dataset.facet]||[]).push(p.dataset.val);});return a;}
@@ -848,29 +877,45 @@ def render_home(ts):
     list.forEach(function(c){grid.appendChild(c);});
   }
   function apply(){
-    var term=(q.value||'').trim().toLowerCase(), f=active(), n=0;
+    var term=(q.value||'').trim().toLowerCase(), f=active(), n=0, tm=0;
     [].forEach.call(grid.children,function(c){   // in the order on screen, so the limit keeps the top rows
-      var ok=true;
-      if(term && c.dataset.hay.indexOf(term)<0) ok=false;
+      var hit=termHit(c.dataset.hay,term);
+      if(hit)tm++;                               // matches the term alone, before facet filters
+      var ok=hit;
       if(ok) for(var k in f){ if(f[k].indexOf(c.dataset[map[k]])<0){ok=false;break;} }
       c.style.display=ok&&n<limit?'':'none'; if(ok)n++;
     });
     more.hidden=n<=limit; more.textContent='Show all '+n+' labs';
-    shown.textContent=n; showEmpty(n); sync();
+    shown.textContent=n; showEmpty(n,tm); sync();
     document.getElementById('clear').hidden=!term&&!Object.keys(f).length;   // nothing to clear: no button
     document.body.classList.toggle('searching',!!term);   // results move up under the search box
   }
-  var em=document.getElementById('empty'), et=document.getElementById('empty-t'), er=document.getElementById('empty-request');
-  function showEmpty(n){
+  var em=document.getElementById('empty'), et=document.getElementById('empty-t'), er=document.getElementById('empty-request'),
+      ed=document.querySelector('.empty-d'), ereq=er.closest('li'), ec=document.getElementById('empty-clear');
+  function showEmpty(n,tm){
     em.hidden=n>0; if(n>0)return;
     var t=q.value.trim(), quoted='\u201c'+t+'\u201d';
+    var box=document.getElementById('empty-suggest'); box.textContent='';
+    if(t&&tm>0){   // the term does match labs; active filters hide them, so the lab is not missing
+      et.textContent=tm+(tm===1?' lab matches ':' labs match ')+quoted+', but your filters hide '+(tm===1?'it':'them')+'.';
+      ed.textContent='Clear the filters to see '+(tm===1?'it':'them')+'.';
+      if(ereq)ereq.hidden=true;                 // do not offer to request a lab that exists
+      ec.textContent='Clear filters'; ec.dataset.mode='filters';
+      return;
+    }
+    if(ereq)ereq.hidden=false;
+    ec.textContent='Clear search and filters'; ec.dataset.mode='';
+    ed.textContent='Check the ID, or try a product name, CVE or tag. If the lab does not exist yet, ask for it.';
     et.textContent=t?'No labs match '+quoted+'.':'No labs match these filters.';
     er.href=VT_REQ.issues+'?'+new URLSearchParams({title:'[Lab request] '+t, body:VT_REQ.body.replace('{q}', t?' for '+quoted:'')});
     er.textContent=t?'Request '+quoted+' as a lab':'Request a lab';
-    var box=document.getElementById('empty-suggest'); box.textContent='';
     if(t) vtSuggest(t,function(x){ if(x&&!em.hidden&&q.value.trim()===t) box.appendChild(vtSuggestCard(x)); });
   }
-  document.getElementById('empty-clear').addEventListener('click',function(){document.getElementById('clear').click();q.focus();});
+  ec.addEventListener('click',function(){
+    if(ec.dataset.mode==='filters'){ pills.forEach(function(p){setPill(p,false);}); apply(); }   // keep the term
+    else { document.getElementById('clear').click(); }
+    q.focus();
+  });
   // restore a shared / returning view
   var u=new URLSearchParams(location.search);
   if(u.get('q'))q.value=u.get('q');
@@ -1013,6 +1058,7 @@ def llms_txt(order):
              'the HTTP requests involved, remediation and references, plus the command that starts the lab. '
              'Labs are intentionally vulnerable: run them only on your own machine or systems you are authorised to test.', '',
              '## Catalog', '',
+             f'- [Full catalog (text)]({SITE}/llms-full.txt): every lab in one document — facts, summary, root cause, impact, exploitation steps and references',
              f'- [Lab catalog (JSON)]({SITE}/labs.json): every lab with ID, CVE, CWE, severity, summary, run command and URL',
              f'- [New labs (RSS)]({SITE}/feed.xml): the {FEED_SIZE} most recently added labs',
              f'- [Sitemap]({SITE}/sitemap.xml)', '']
@@ -1031,7 +1077,60 @@ def llms_txt(order):
               '- [Lab templates](https://github.com/HappyHackingSpace/vt-templates): source of every lab', '']
     return '\n'.join(lines)
 
+def llms_full_txt(order):
+    """/llms-full.txt (llmstxt.org optional): the whole catalog as one plaintext document, so a model can
+    ingest every lab in a single fetch. Each lab carries its facts, summary, root cause, impact, exploitation
+    steps (the index.yaml chain and the raw request) and references, in Markdown. No HTML, no truncation."""
+    def para(s):
+        return ' '.join(str(s or '').split())
+    def block(label, text):
+        t = para(text)
+        return [f'### {label}', '', t, ''] if t else []
+    out = [f'# {BRAND} — full catalog', '',
+           f'> {HOME_DESC} Maintained by HappyHackingSpace.', '',
+           'Every lab is intentionally vulnerable; run each only on your own machine or systems you are '
+           'authorised to test. Canonical pages and metadata: '
+           f'{SITE}/llms.txt · {SITE}/labs.json · {SITE}/sitemap.xml.', '', '---', '']
+    for t in order:
+        info = t.get('info', {}); tid = t['id']; did = disp_id(tid); url = f'{SITE}/{did}/'
+        out += [f'## {lab_heading(t)}', '', f'URL: {url}', '']
+        facts = [f'Type: {info.get("type", "Lab")}']
+        sev = sev_of(t); score = (info.get('cvss') or {}).get('score')
+        if sev: facts.append('Severity: ' + sev + (f' (CVSS {score})' if score not in (None, '') else ''))
+        if info.get('cve'): facts.append('CVE: ' + str(info['cve']))
+        if info.get('ghsa'): facts.append('GHSA: ' + str(info['ghsa']))
+        if cwes_of(t): facts.append('CWE: ' + ', '.join(cwes_of(t)))
+        aff = info.get('affected_versions') or []
+        if aff: facts.append('Affected: ' + ', '.join(str(a) for a in aff))
+        if info.get('fixed_version'): facts.append('Fixed: ' + str(info['fixed_version']))
+        if iso_date(t.get('added_date')): facts.append('Added: ' + iso_date(t.get('added_date')))
+        out += ['- ' + '\n- '.join(facts), '', f'Run it locally: `vt start {tid}`', '']
+        out += block('Summary', info.get('description'))
+        out += block('Root cause', t.get('technical'))
+        out += block('Impact', t.get('impact'))
+        for vb in findings_of(t):
+            if vb.get('vulnerable') is False:
+                continue
+            head = para(vb.get('name') or vb.get('id') or 'Finding')
+            meth = ' '.join(x for x in (vb.get('method'), vb.get('endpoint')) if x)
+            out += [f'### Exploitation — {head}' + (f' ({meth})' if meth else ''), '']
+            if vb.get('description'): out += [para(vb['description']), '']
+            if vb.get('chain'):
+                out += [f'{i}. {para(re.sub(STEP_NO, "", str(s)))}' for i, s in enumerate(vb['chain'], 1)] + ['']
+            if vb.get('request'):
+                out += ['Request:', '', '```http', str(vb['request']).rstrip(), '```', '']
+        rem = t.get('remediation') or []
+        if isinstance(rem, str): rem = [rem]
+        if rem:
+            out += ['### Remediation', ''] + [f'- {para(r)}' for r in rem] + ['']
+        refs = [str(r) for r in refs_of(t) if r]
+        if refs:
+            out += ['### References', ''] + [f'- {r}' for r in refs] + ['']
+        out += ['---', '']
+    return '\n'.join(out)
+
 FEED_SIZE = 50
+HOME_MAX_KB = 250   # the home page embeds every lab card; warn past this so it does not bloat unnoticed
 
 def rss_feed(order):
     """/feed.xml (RSS 2.0): the newest labs. lastBuildDate is the newest lab's date, not the build time,
@@ -1048,17 +1147,31 @@ def rss_feed(order):
         name = str(info.get('name') or did)
         title = lab_heading(t)
         body = meta_desc(info.get('description'), 400) or name
-        cats = [info.get('type', 'Lab')] + ([sev_of(t)] if sev_of(t) else [])
+        sev = sev_of(t); cats = [info.get('type', 'Lab')] + ([sev] if sev else [])
+        author = str(info.get('author') or 'omarkurt')
+        score = (info.get('cvss') or {}).get('score'); aff = info.get('affected_versions') or []
+        # rich HTML body so feed readers show the facts and the run command, not just one line
+        facts = [f'<li><strong>Type:</strong> {x(info.get("type", "Lab"))}</li>']
+        if sev: facts.append(f'<li><strong>Severity:</strong> {x(sev)}' + (f' (CVSS {x(score)})' if score else '') + '</li>')
+        if info.get('cve'): facts.append(f'<li><strong>CVE:</strong> {x(info["cve"])}</li>')
+        if aff: facts.append('<li><strong>Affected:</strong> ' + x(', '.join(str(a) for a in aff[:4])) + '</li>')
+        rich = (f'<p>{x(body)}</p><ul>' + ''.join(facts) + '</ul>'
+                f'<p>Run it locally:</p><pre><code>vt start {x(tid)}</code></pre>'
+                f'<p><a href="{x(url)}">Open the lab page</a></p>').replace(']]>', ']]&gt;')
         items.append('    <item>\n'
                      f'      <title>{x(title)}</title>\n      <link>{x(url)}</link>\n'
                      f'      <guid isPermaLink="true">{x(url)}</guid>\n'
+                     f'      <dc:creator>{x(author)}</dc:creator>\n'
                      + (f'      <pubDate>{rfc822(t)}</pubDate>\n' if rfc822(t) else '')
                      + ''.join(f'      <category>{x(c)}</category>\n' for c in cats)
                      + f'      <description>{x(body + " Run it: vt start " + tid)}</description>\n'
+                     f'      <content:encoded><![CDATA[{rich}]]></content:encoded>\n'
                      '    </item>\n')
     newest = next((rfc822(t) for t in order if rfc822(t)), '')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
-            '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n  <channel>\n'
+            '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"'
+            ' xmlns:content="http://purl.org/rss/1.0/modules/content/"'
+            ' xmlns:dc="http://purl.org/dc/elements/1.1/">\n  <channel>\n'
             f'    <title>{BRAND}: new labs</title>\n    <link>{SITE}/</link>\n'
             f'    <description>{x(HOME_DESC)}</description>\n    <language>en</language>\n'
             + (f'    <lastBuildDate>{newest}</lastBuildDate>\n' if newest else '')
@@ -1092,7 +1205,9 @@ def main():
     if os.path.exists(cname):
         shutil.copy(cname, os.path.join(DIST, 'CNAME'))
 
-    write(os.path.join(DIST, 'index.html'), render_home(ts))
+    home_html = render_home(ts)
+    write(os.path.join(DIST, 'index.html'), home_html)
+    home_kb = len(home_html.encode('utf-8')) / 1024   # the home embeds every lab card; watch it grow
     if og:   # the site's share image carries today's counts; without Pillow the committed one above stays
         kinds = [t.get('info', {}).get('type', 'Lab') for t in ts]
         og.render_home(os.path.join(DIST, 'og-image.png'),
@@ -1126,10 +1241,14 @@ def main():
                     for u in urls) + '</urlset>\n')
     write(os.path.join(DIST, 'labs.json'), json.dumps(lab_catalog(order), ensure_ascii=False, indent=1) + '\n')
     write(os.path.join(DIST, 'llms.txt'), llms_txt(order))
+    write(os.path.join(DIST, 'llms-full.txt'), llms_full_txt(order))
     write(os.path.join(DIST, 'feed.xml'), rss_feed(order))
     write(os.path.join(DIST, 'robots.txt'), f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
-    print(f'built {len(ts)} detail pages + home, {aliases} legacy aliases, 404, sitemap'
+    print(f'built {len(ts)} detail pages + home ({home_kb:.0f} KB), {aliases} legacy aliases, 404, sitemap'
           f'{", per-lab OG images" if og else " (no Pillow: shared OG image)"} -> {os.path.relpath(DIST)}')
+    if home_kb > HOME_MAX_KB:   # non-fatal: CI logs the warning so the growth is noticed before it hurts
+        print(f'WARNING: home index.html is {home_kb:.0f} KB, over the {HOME_MAX_KB} KB budget — it embeds '
+              'every lab card; consider paginating or trimming the embedded data.', file=sys.stderr)
 
 if __name__ == '__main__':
     main()
