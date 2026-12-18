@@ -2,6 +2,7 @@
 
 Run from the repository root with Python 3.12 or newer: python3 -m unittest discover tests
 """
+import hashlib
 import os
 import sys
 import unittest
@@ -88,6 +89,17 @@ class TemplateContract(unittest.TestCase):
         record = build.lab_catalog([template()])[0]
         self.assertEqual(set(record), {'id', 'vt_id', 'url', 'name', 'type', 'cve', 'cwe', 'severity', 'cvss',
                                        'difficulty', 'targets', 'tags', 'added', 'summary', 'run'})
+
+    def test_list_marks_are_removed(self):
+        for mark in ('-', '*', '•', '1.', '2)'):
+            with self.subTest(mark=mark):
+                self.assertEqual(build.prose(f'{mark} one\n{mark} two'), '<ul class="plain"><li>one</li><li>two</li></ul>')
+        self.assertEqual(build.prose('a - b\nc'), '<p>a - b c</p>', 'a mark inside a line stays')
+
+    def test_stylesheet_link_changes_with_the_stylesheet(self):
+        with open(os.path.join(build.HERE, 'assets', 'app.css'), 'rb') as f:
+            version = hashlib.sha256(f.read()).hexdigest()[:10]
+        self.assertIn(f'href="../assets/app.css?v={version}"', build.render_detail(template()))
 
 
 if __name__ == '__main__':

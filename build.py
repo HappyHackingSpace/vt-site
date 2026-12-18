@@ -10,7 +10,7 @@ Reads templates.json and writes the whole site to dist/ (wiped on every run):
 Local:  python3 build.py && python3 -m http.server 8791 -d dist
 CI:     .github/workflows/deploy.yml runs this and publishes dist/ to GitHub Pages.
 """
-import json, os, shutil, html, sys, re
+import hashlib, json, os, shutil, html, sys, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 try:  # per-lab share images need Pillow (CI installs it); otherwise every page uses /og-image.png
@@ -25,6 +25,12 @@ CANDIDATES = [
     os.path.join(HERE, 'assets', 'templates.json'),
 ]
 DIST = os.path.join(HERE, 'dist')
+
+def css_version():
+    """A short hash of the stylesheet for its URL. The CDN keeps a file for hours,
+    so without it a new page can load the stylesheet of the old design."""
+    with open(os.path.join(HERE, 'assets', 'app.css'), 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()[:10]
 SITE = "https://vulnerabletarget.com"
 
 def e(x):
@@ -216,6 +222,9 @@ def inline(txt):
     t = html.escape(str(txt))
     return re.sub(r'`([^`]+)`', r'<code class="ic">\1</code>', t)
 
+# The mark that starts a list line: "-", "*", "•", "1." or "1)".
+LIST_MARK = re.compile(r'^\s*([-*•]|\d+[.)])\s+')
+
 def prose(s):
     """Reflow prose: single newlines -> spaces, blank lines -> paragraphs,
     list-like blocks -> <ul>. Fixes hard-wrapped source text rendering ragged."""
@@ -227,9 +236,9 @@ def prose(s):
         ne = [ln for ln in blk.split('\n') if ln.strip()]
         if not ne:
             continue
-        listish = sum(1 for ln in ne if re.match(r'^\s*([-*•]|\d+[.)])\s+', ln))
+        listish = sum(1 for ln in ne if LIST_MARK.match(ln))
         if len(ne) > 1 and listish >= len(ne) - 1 and listish >= 2:
-            items = ''.join(f'<li>{inline(re.sub(r"^\\s*([-*•]|\\d+[.)])\\s+", "", ln.strip()))}</li>' for ln in ne)
+            items = ''.join(f'<li>{inline(LIST_MARK.sub("", ln))}</li>' for ln in ne)
             out.append(f'<ul class="plain">{items}</ul>')
         else:
             out.append(f'<p>{inline(" ".join(ln.strip() for ln in ne))}</p>')
@@ -287,7 +296,7 @@ HEAD = """<!DOCTYPE html>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..600&display=swap">
-<link rel="stylesheet" href="{css}">
+<link rel="stylesheet" href="{css}?v={css_version}">
 <!--prefs-->{extra}</head>
 <body>
 """
@@ -345,7 +354,7 @@ HEADER = """<a class="skip" href="#main">Skip to content</a>
 
 def head(root, **kw):
     """<head> plus the top bar. root is the path back to the site root from the page ('./', '../' or '/')."""
-    return HEAD.format(**kw).replace('<!--prefs-->', PREFS_JS) + HEADER.replace('{root}', root).replace('{mark}', MARK)
+    return HEAD.format(css_version=css_version(), **kw).replace('<!--prefs-->', PREFS_JS) + HEADER.replace('{root}', root).replace('{mark}', MARK)
 
 UI_JS = """<script>
 (function(){
@@ -501,7 +510,9 @@ def render_detail(t, related=(), newer=None, older=None):
             mparts = []
             if vb.get('method'): mparts.append(f'<span class="m-method">{e(vb["method"])}</span>')
             if vb.get('endpoint'): mparts.append(f'<span class="m-path">{e(vb["endpoint"])}</span>')
-            if vb.get('param'): mparts.append(f'<span class="m-param">param=<b>{e(str(vb["param"]))}</b>{e(f" ({vb['location']})") if vb.get("location") else ""}</span>')
+            if vb.get('param'):
+                where = f" ({vb['location']})" if vb.get('location') else ''
+                mparts.append(f'<span class="m-param">param=<b>{e(str(vb["param"]))}</b>{e(where)}</span>')
             if vb.get('cwe'): mparts.append(f'<span class="m-param">{e(vb["cwe"])}</span>')
             auth = vb.get('authentication') or {}
             authtxt = ''
