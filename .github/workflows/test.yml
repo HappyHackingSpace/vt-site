@@ -1,0 +1,25 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      # Build with the committed fallback assets/templates.json (CI replaces it only on deploy),
+      # so a broken build.py fails the PR instead of the deploy.
+      - name: Build smoke test
+        run: python3 build.py
