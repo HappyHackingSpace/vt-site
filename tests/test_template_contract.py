@@ -124,6 +124,14 @@ class TemplateContract(unittest.TestCase):
         self.assertIn('<p>first line second <code class="ic">line</code></p>', page)
         self.assertIn('<div class="mll">1. step\n   more</div>', page)
 
+    def test_contribute_links_are_in_the_top_bar_only(self):
+        page = build.render_detail(template())
+        top, rest = page.split('</header>', 1)
+        for label in ('Request or report a lab', 'Submit a template', 'GitHub'):
+            self.assertIn(f'rel="noopener">{label}</a>', top.split('<details class="navmenu"')[1])
+            self.assertNotIn(f'>{label}</a>', rest.split('<footer>')[1])
+        self.assertNotIn('&copy;', page)
+
 
 if __name__ == '__main__':
     unittest.main()
