@@ -410,7 +410,7 @@ footer { border-top: 1px solid var(--line); color: var(--faint); font-size: .88r
 footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 2rem; padding: 1.1rem var(--pad); }
 /* The warning closes every page as a red strip, edge to edge. White on the solid accent is 6.9:1. */
 footer .legal { background: var(--accent-solid); color: #fff; }
-footer .legal p { max-width: var(--maxw); margin: 0 auto; padding: .7rem var(--pad); font-size: .82rem; line-height: 1.5; }
+footer .legal p { margin: 0; padding: .6rem 1.25rem; font-size: .78rem; line-height: 1.5; text-align: center; text-wrap: balance; }   /* runs edge to edge, past the frame: one line where the screen is wide enough */
 footer .legal .legal-badge { font-family: var(--mono); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-right: .6rem; }
 footer code { font-family: var(--mono); color: var(--dim); }
 /* publisher: the Happy Hacking Space mark, a slash, then this site */
