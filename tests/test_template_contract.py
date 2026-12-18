@@ -101,6 +101,29 @@ class TemplateContract(unittest.TestCase):
             version = hashlib.sha256(f.read()).hexdigest()[:10]
         self.assertIn(f'href="../assets/app.css?v={version}"', build.render_detail(template()))
 
+    def test_contents_list_is_closed_and_inside_the_content(self):
+        page = build.render_detail(template())
+        main, rail = page.split('<aside>')
+        self.assertIn('<details class="toc"><summary>On this page', main)
+        self.assertIn('<li><a href="#summary">Summary</a></li>', main)
+        self.assertNotIn('On this page', rail)
+
+    def test_rail_does_not_repeat_the_header_chips(self):
+        t = template()
+        t['info']['cvss']['metrics'] = 'CVSS:3.1/AV:N'
+        rail = build.render_detail(t).split('<aside>')[1].split('</aside>')[0]
+        for label in ('Type', 'Difficulty'):
+            self.assertNotIn(f'<dt>{label}</dt>', rail)
+        self.assertIn('<dt>CVSS v3.1</dt><dd class="">CVSS:3.1/AV:N</dd>', rail)
+        self.assertNotIn('9.8', rail)
+
+    def test_long_text_is_reflowed_but_indented_blocks_stay(self):
+        t = template()
+        t['technical'] = 'first line\nsecond `line`\n\n1. step\n   more'
+        page = build.render_detail(t)
+        self.assertIn('<p>first line second <code class="ic">line</code></p>', page)
+        self.assertIn('<div class="mll">1. step\n   more</div>', page)
+
 
 if __name__ == '__main__':
     unittest.main()
