@@ -34,7 +34,7 @@
 
   --display: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
   --sans: 'Hanken Grotesk', system-ui, sans-serif;
-  --read: 'Literata', Georgia, 'Times New Roman', serif;   /* long text on a lab page: screen-reading serif */
+  --read: 'Exo 2', 'Hanken Grotesk', system-ui, sans-serif;   /* long text on a lab page */
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --maxw: 73.75rem;
   --pad: clamp(1rem, 3.2vw, 2.5rem);

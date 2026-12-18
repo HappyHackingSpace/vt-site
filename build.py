@@ -184,6 +184,13 @@ def lab_jsonld(t, url, ogimg, desc):
         {'@type': 'ListItem', 'position': 2, 'name': did, 'item': url}]}
     return jsonld(art, crumbs, ORG, WEBSITE)
 
+def edit_url(t):
+    """Link to the lab's index.yaml in vt-templates, so a reader can propose a fix on GitHub.
+    Empty when the category (its folder) is unknown, so the link is left out rather than broken."""
+    cat = t.get('category')
+    return f'https://github.com/HappyHackingSpace/vt-templates/blob/main/{cat}/{t["id"]}/index.yaml' if cat else ''
+
+
 def issue_url(t):
     from urllib.parse import urlencode
     tid = t['id']; did = disp_id(tid); name = t.get('info', {}).get('name', tid)
@@ -295,7 +302,7 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=Literata:opsz,wght@7..72,400..600&family=JetBrains+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=Exo+2:wght@400..600&family=JetBrains+Mono:wght@400..600&display=swap">
 <link rel="stylesheet" href="{css}?v={css_version}">
 <!--prefs-->{extra}</head>
 <body>
@@ -663,7 +670,9 @@ def render_detail(t, related=(), newer=None, older=None):
             f'<h1>{e(name)}</h1><div class="chips">{"".join(chips)}</div>'
             f'<div class="runblock"><h2>Run this lab</h2>{render_run(tid)}'
             f'<p class="runhelp">Lab not starting or behaving wrong? '
-            f'<a href="{e(issue_url(t))}" target="_blank" rel="noopener">Report a problem with this lab</a></p></div>'
+            f'<a href="{e(issue_url(t))}" target="_blank" rel="noopener">Report a problem with this lab</a>'
+            + (f' · <a href="{e(edit_url(t))}" target="_blank" rel="noopener">Edit this lab on GitHub</a>' if edit_url(t) else '')
+            + '</p></div>'
             '</header>')
     # The contents list starts closed: the reader opens it only to jump to a section.
     contents = (f'<details class="toc"><summary>On this page <span class="toc-n">{len(toc)} sections</span></summary>'
@@ -1067,6 +1076,7 @@ def llms_txt(order):
     return '\n'.join(lines)
 
 FEED_SIZE = 50
+HOME_MAX_KB = 250   # the home page embeds every lab card; warn past this so it does not bloat unnoticed
 
 def rss_feed(order):
     """/feed.xml (RSS 2.0): the newest labs. lastBuildDate is the newest lab's date, not the build time,
@@ -1141,7 +1151,9 @@ def main():
     if os.path.exists(cname):
         shutil.copy(cname, os.path.join(DIST, 'CNAME'))
 
-    write(os.path.join(DIST, 'index.html'), render_home(ts))
+    home_html = render_home(ts)
+    write(os.path.join(DIST, 'index.html'), home_html)
+    home_kb = len(home_html.encode('utf-8')) / 1024   # the home embeds every lab card; watch it grow
     if og:   # the site's share image carries today's counts; without Pillow the committed one above stays
         kinds = [t.get('info', {}).get('type', 'Lab') for t in ts]
         og.render_home(os.path.join(DIST, 'og-image.png'),
@@ -1177,8 +1189,11 @@ def main():
     write(os.path.join(DIST, 'llms.txt'), llms_txt(order))
     write(os.path.join(DIST, 'feed.xml'), rss_feed(order))
     write(os.path.join(DIST, 'robots.txt'), f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
-    print(f'built {len(ts)} detail pages + home, {aliases} legacy aliases, 404, sitemap'
+    print(f'built {len(ts)} detail pages + home ({home_kb:.0f} KB), {aliases} legacy aliases, 404, sitemap'
           f'{", per-lab OG images" if og else " (no Pillow: shared OG image)"} -> {os.path.relpath(DIST)}')
+    if home_kb > HOME_MAX_KB:   # non-fatal: CI logs the warning so the growth is noticed before it hurts
+        print(f'WARNING: home index.html is {home_kb:.0f} KB, over the {HOME_MAX_KB} KB budget — it embeds '
+              'every lab card; consider paginating or trimming the embedded data.', file=sys.stderr)
 
 if __name__ == '__main__':
     main()
