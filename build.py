@@ -295,7 +295,7 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=IBM+Plex+Sans:ital,wght@0,400..600;1,400&family=JetBrains+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Hanken+Grotesk:wght@400..700&family=Geist:wght@400..600&family=JetBrains+Mono:wght@400..600&display=swap">
 <link rel="stylesheet" href="{css}?v={css_version}">
 <!--prefs-->{extra}</head>
 <body>
@@ -336,7 +336,6 @@ HEADER = """<a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="top-in">
   <a class="brand" href="{root}" aria-label="Vulnerable Target, home"><span class="mk" aria-hidden="true">{mark}</span><span aria-hidden="true">vulnerable<span class="brand-2">target</span></span></a>
   <nav class="topnav" aria-label="Site">
-    <a class="tl" href="{root}#labs">Labs</a>
     <a class="tl" href="https://github.com/HappyHackingSpace/vt" target="_blank" rel="noopener">vt CLI</a>
     <a class="tl" href="https://github.com/HappyHackingSpace/vt-templates" target="_blank" rel="noopener">Templates</a>
     <a class="tl" href="/feed.xml">RSS</a>
@@ -833,11 +832,6 @@ def render_home(ts):
             f'<ul class="nf-more"><li><a id="empty-request" href="{e(ISSUES)}" target="_blank" rel="noopener">Request a lab</a> '
             '<span class="nf-note">opens GitHub</span></li></ul></div>')
     out += '</section>'
-    out += ('<section class="how"><h2>How a lab reaches you</h2><ol class="howlist">'
-            '<li><h3>Template merged</h3><p>A lab is one index.yaml in vt-templates: the vulnerability, the requests that prove it and how to run it.</p></li>'
-            '<li><h3>Site rebuilds</h3><p>Merging it publishes the lab page here within minutes. No manual step.</p></li>'
-            '<li><h3>One command</h3><p>Pick a lab, copy its ID and start it on your own machine with the vt CLI.</p></li>'
-            '</ol></section>')
     out += SUGGEST_JS
     out += '<script>var VT_REQ=' + json.dumps({'issues': ISSUES, 'body': SEARCH_REQUEST_BODY}).replace('</', '<\\/') + ';</script>'
     out += '</div></main>'  # frame, main
@@ -848,7 +842,7 @@ def render_home(ts):
       cards=[].slice.call(document.querySelectorAll('.lab')),
       shown=document.getElementById('shown'), pills=[].slice.call(document.querySelectorAll('.pill[data-facet]'));
   var map={type:'type',severity:'sev',difficulty:'diff'};
-  var more=document.getElementById('more'), limit=20;   // rows on screen until the reader asks for all
+  var more=document.getElementById('more'), limit=5;   // rows on screen until the reader asks for all
   var param={type:'type',severity:'severity',difficulty:'level'};   // URL names: ?q=&type=&severity=&level=&sort=
   function active(){var a={};pills.forEach(function(p){if(p.classList.contains('on'))(a[p.dataset.facet]=a[p.dataset.facet]||[]).push(p.dataset.val);});return a;}
   function setPill(p,on){p.classList.toggle('on',on);p.setAttribute('aria-pressed',on?'true':'false');}
