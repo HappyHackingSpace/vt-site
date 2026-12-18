@@ -385,32 +385,17 @@ UI_JS = """<script>
 """
 
 FOOTER = """<footer><div class="wrap">
-  <div class="fgrid">
-    <div class="fbrand">
-      <a class="brand" href="{root}"><span class="mk" aria-hidden="true">{mark}</span><span>Vulnerable Target</span></a>
-      <p>Reproducible vulnerable labs for learning, research and tool testing.</p>
-    </div>
-    <div class="fcol">
-      <h2>Explore</h2>
-      <a href="https://github.com/HappyHackingSpace/vt-templates" target="_blank" rel="noopener">Templates</a>
-      <a href="https://github.com/HappyHackingSpace/vt" target="_blank" rel="noopener">vt CLI</a>
-      <a href="/feed.xml"><svg class="rss" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1.5"/></svg>New labs (RSS)</a>
-    </div>
-    <div class="fcol">
-      <h2>Contribute</h2>
-      <a href="https://github.com/HappyHackingSpace/vt-templates/issues/new" target="_blank" rel="noopener">Request or report a lab</a>
-      <a href="https://github.com/HappyHackingSpace/vt-templates/pulls" target="_blank" rel="noopener">Submit a template</a>
-      <a href="https://github.com/HappyHackingSpace" target="_blank" rel="noopener">HappyHackingSpace on GitHub</a>
-    </div>
-  </div>
-  <div class="fbottom">
     <span class="publisher">
       <a class="pub-hhs" href="https://happyhacking.space/" target="_blank" rel="noopener" title="Happy Hacking Space"><span class="sr">Published by Happy Hacking Space</span><span class="hhs"><img src="{root}assets/brand/hhs.svg" alt="" width="42" height="36" loading="lazy"><svg class="hhs-dots" viewBox="0 0 42 36" aria-hidden="true"></svg></span></a>
       <span class="pub-slash" aria-hidden="true"></span>
       <a class="brand" href="{root}" aria-label="Vulnerable Target, home"><span class="mk" aria-hidden="true">{mark}</span><span aria-hidden="true">vulnerable<span class="brand-2">target</span></span></a>
     </span>
+    <nav class="flinks" aria-label="Contribute">
+      <a href="https://github.com/HappyHackingSpace/vt-templates/issues/new" target="_blank" rel="noopener">Request or report a lab</a>
+      <a href="https://github.com/HappyHackingSpace/vt-templates/pulls" target="_blank" rel="noopener">Submit a template</a>
+      <a href="https://github.com/HappyHackingSpace" target="_blank" rel="noopener">GitHub</a>
+    </nav>
     <span class="copyr">&copy; {year} Vulnerable Target</span>
-  </div>
 </div><div class="legal"><p><span class="legal-badge">Authorised use only</span> These environments are intentionally vulnerable. Run them only on your own machine or on systems you have explicit written permission to test. You are solely responsible for how you use them. Never point VT tooling or payloads at systems you do not own or are not authorised to assess.</p></div>
 </footer>
 """

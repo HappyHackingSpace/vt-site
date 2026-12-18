@@ -67,7 +67,9 @@
 
 * { box-sizing: border-box; }
 html { overflow-x: clip; font-size: calc(100% * var(--reading-scale, 1)); -webkit-text-size-adjust: 100%; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; background: var(--bg); }
-body { margin: 0; color: var(--text); font-family: var(--sans); font-size: 1rem; line-height: 1.55; overflow-x: clip; }
+body { margin: 0; color: var(--text); font-family: var(--sans); font-size: 1rem; line-height: 1.55; overflow-x: clip; min-height: 100vh; display: flex; flex-direction: column; }
+main { flex: 1; display: flex; flex-direction: column; }   /* a short page keeps its footer at the bottom of the window */
+main > .frame { flex: 1; width: 100%; box-sizing: border-box; }   /* and its side lines reach the footer */
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -371,23 +373,16 @@ code.ic { font-family: var(--mono); font-size: .86em; background: var(--surface)
 
 /* ---------- footer ---------- */
 footer { border-top: 1px solid var(--line); color: var(--faint); font-size: .88rem; }
-footer .wrap { display: flex; flex-direction: column; gap: 2rem; padding: 2.5rem var(--pad) 3rem; }
-footer .fgrid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 2rem 3rem; }
-footer .fbrand p { margin: .7rem 0 0; max-width: 46ch; color: var(--dim); }
-footer .fcol { display: flex; flex-direction: column; gap: .15rem; }
-footer .fcol h2 { font-family: var(--mono); font-size: .75rem; font-weight: 400; color: var(--faint); margin: 0 0 .4rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
-footer .fcol a { color: var(--dim); display: inline-flex; align-items: center; gap: .35rem; width: fit-content; padding: .35rem 0; }
-footer .fcol a:hover { color: var(--accent); text-decoration: none; }
-footer .fcol a[target="_blank"]::after { content: "\2197"; font-size: .78em; color: var(--faint); }
-/* footer feed icon: stroked like the text beside it, recoloured with the link */
-footer .fcol a svg.rss { width: .95em; height: .95em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
-footer .fcol a svg.rss circle { fill: currentColor; stroke: none; }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 2rem; padding: 1.1rem var(--pad); }
+/* only what the top bar does not have: the ways to contribute */
+.flinks { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.flinks a { color: var(--dim); display: inline-flex; align-items: center; gap: .35rem; min-height: 2.75rem; }
+.flinks a:hover { color: var(--accent); text-decoration: none; }
+.flinks a::after { content: "\2197"; font-size: .78em; color: var(--faint); }
 /* The warning closes every page as a red strip, edge to edge. White on the solid accent is 6.9:1. */
 footer .legal { background: var(--accent-solid); color: #fff; }
 footer .legal p { max-width: var(--maxw); margin: 0 auto; padding: .7rem var(--pad); font-size: .82rem; line-height: 1.5; }
 footer .legal .legal-badge { font-family: var(--mono); font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-right: .6rem; }
-footer .fbottom { display: flex; flex-wrap: wrap; gap: .8rem 2rem; justify-content: space-between; align-items: center; padding-top: 1.2rem; border-top: 1px solid var(--line); }
-@media (max-width: 720px) { footer .fgrid { grid-template-columns: 1fr 1fr; } footer .fbrand { grid-column: 1 / -1; } }
 footer code { font-family: var(--mono); color: var(--dim); }
 /* publisher: the Happy Hacking Space mark, a slash, then this site */
 .publisher { display: inline-flex; align-items: center; gap: .55rem; white-space: nowrap; }
