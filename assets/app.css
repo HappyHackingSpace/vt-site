@@ -427,10 +427,10 @@ footer code { font-family: var(--mono); color: var(--dim); }
   .dm-core { animation: dm-pulse 3.4s ease-in-out infinite; }
   .hero-cmd:hover .dm-ring { animation-duration: 14s; }
   /* the command types itself in once; the bar is the cursor and settles after a few blinks */
-  .hero-cmd .ch { opacity: 0; animation: cmd-type .01s steps(1) forwards; animation-delay: calc(.35s + var(--i) * 75ms); }
+  .hero-cmd .ch { animation: cmd-type .01s steps(1) backwards; animation-delay: calc(.35s + var(--i) * 75ms); }
   .hero-cmd .bar { animation: cmd-blink 1s steps(1) 5; }
 }
 @keyframes dm-turn { to { transform: rotate(360deg); } }
 @keyframes dm-pulse { 50% { transform: scale(1.3); } }
-@keyframes cmd-type { to { opacity: 1; } }
+@keyframes cmd-type { from { opacity: 0; } }   /* letters are visible by themselves; only the wait before each is hidden */
 @keyframes cmd-blink { 50% { opacity: 0; } }
