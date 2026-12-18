@@ -130,7 +130,7 @@ html.js .ibtn.needs-js { display: inline-flex !important; }
 
 /* ---------- home: hero ---------- */
 .hero { padding: clamp(3rem, 8vw, 5.5rem) var(--pad) clamp(2.5rem, 6vw, 4.5rem); text-align: center; }
-.hero-cmd { margin: 0 auto; font-family: var(--display); font-weight: 700; font-size: clamp(2.6rem, 8vw, 5.25rem); line-height: 1.02; letter-spacing: -.045em; color: var(--bright); }
+.hero-cmd { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .15em .32em; margin: 0 auto; font-family: var(--display); font-weight: 700; font-size: clamp(2.6rem, 8vw, 5.25rem); line-height: 1.02; letter-spacing: -.045em; color: var(--bright); }
 .hero-cmd .bar { color: var(--accent); font-weight: 300; }
 .hero-cmd .flag { font-family: var(--mono); font-weight: 500; letter-spacing: -.06em; }
 .hero h1 { font-family: var(--sans); font-size: clamp(1.05rem, 1.6vw, 1.2rem); font-weight: 450; letter-spacing: -.01em; color: var(--dim); margin: 1.4rem auto 0; max-width: 36rem; text-wrap: balance; }
@@ -413,6 +413,24 @@ footer code { font-family: var(--mono); color: var(--dim); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 
-/* the mark, large, above the command on the home page */
-.hero-mark { color: var(--bright); line-height: 0; margin: 0 auto 1.6rem; }
-.hero-mark svg { width: clamp(4.5rem, 9vw, 6rem); height: auto; }
+/* ---------- home hero: the mark in dots beside the command, both gently in motion ---------- */
+.dotmark { flex: none; width: 1.2em; height: 1.2em; fill: currentColor; overflow: visible; }
+.dm-r0 { opacity: .5; } .dm-r1 { opacity: .68; } .dm-r2 { opacity: .85; }
+.dm-core { fill: var(--accent); }
+.hero-cmd .cmd { white-space: nowrap; }
+/* motion only for readers who have not asked for less of it; without it everything simply stands finished */
+@media (prefers-reduced-motion: no-preference) {
+  .dm-ring { animation: dm-turn 80s linear infinite; }
+  .dm-r1 { animation-duration: 62s; animation-direction: reverse; }
+  .dm-r2 { animation-duration: 46s; }
+  .dm-r3 { animation-duration: 32s; animation-direction: reverse; }
+  .dm-core { animation: dm-pulse 3.4s ease-in-out infinite; }
+  .hero-cmd:hover .dm-ring { animation-duration: 14s; }
+  /* the command types itself in once; the bar is the cursor and settles after a few blinks */
+  .hero-cmd .ch { opacity: 0; animation: cmd-type .01s steps(1) forwards; animation-delay: calc(.35s + var(--i) * 75ms); }
+  .hero-cmd .bar { animation: cmd-blink 1s steps(1) 5; }
+}
+@keyframes dm-turn { to { transform: rotate(360deg); } }
+@keyframes dm-pulse { 50% { transform: scale(1.3); } }
+@keyframes cmd-type { to { opacity: 1; } }
+@keyframes cmd-blink { 50% { opacity: 0; } }
