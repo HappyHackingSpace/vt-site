@@ -413,25 +413,24 @@ footer code { font-family: var(--mono); color: var(--dim); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 
-/* ---------- home hero: the mark beside the command, both gently in motion ---------- */
-.heromark { flex: none; display: inline-flex; width: 1.15em; height: 1.15em; color: var(--bright); }
-.heromark svg { width: 100%; height: 100%; overflow: visible; }
-.heromark .ok-ring, .heromark .ok-core { transform-box: fill-box; transform-origin: center; }
+/* ---------- home hero: the mark in dots beside the command, both gently in motion ---------- */
+.dotmark { flex: none; width: 1.2em; height: 1.2em; fill: currentColor; overflow: visible; }
+.dm-r0 { opacity: .5; } .dm-r1 { opacity: .68; } .dm-r2 { opacity: .85; }
+.dm-core { fill: var(--accent); }
 .hero-cmd .cmd { white-space: nowrap; }
 /* motion only for readers who have not asked for less of it; without it everything simply stands finished */
 @media (prefers-reduced-motion: no-preference) {
-  /* the rings breathe from the core outwards, like a ripple; the core beats */
-  .heromark .ok-ring { animation: hm-ring 3.6s ease-in-out infinite; }
-  .heromark .ok-ring:nth-of-type(4) { animation-delay: .18s; }
-  .heromark .ok-ring:nth-of-type(3) { animation-delay: .36s; }
-  .heromark .ok-ring:nth-of-type(2) { animation-delay: .54s; }
-  .heromark .ok-core { animation: hm-core 3.6s ease-in-out infinite; }
-  .hero-cmd:hover .heromark .ok-ring, .hero-cmd:hover .heromark .ok-core { animation-duration: 1.4s; }
+  .dm-ring { animation: dm-turn 80s linear infinite; }
+  .dm-r1 { animation-duration: 62s; animation-direction: reverse; }
+  .dm-r2 { animation-duration: 46s; }
+  .dm-r3 { animation-duration: 32s; animation-direction: reverse; }
+  .dm-core { animation: dm-pulse 3.4s ease-in-out infinite; }
+  .hero-cmd:hover .dm-ring { animation-duration: 14s; }
   /* the command types itself in once; the bar is the cursor and settles after a few blinks */
   .hero-cmd .ch { opacity: 0; animation: cmd-type .01s steps(1) forwards; animation-delay: calc(.35s + var(--i) * 75ms); }
   .hero-cmd .bar { animation: cmd-blink 1s steps(1) 5; }
 }
-@keyframes hm-ring { 0%, 55%, 100% { transform: scale(1); } 25% { transform: scale(1.07); } }
-@keyframes hm-core { 0%, 45%, 100% { transform: scale(1); } 18% { transform: scale(1.35); } }
+@keyframes dm-turn { to { transform: rotate(360deg); } }
+@keyframes dm-pulse { 50% { transform: scale(1.3); } }
 @keyframes cmd-type { to { opacity: 1; } }
 @keyframes cmd-blink { 50% { opacity: 0; } }
