@@ -300,18 +300,6 @@ MARK = ('<svg viewBox="0 0 48 48" fill="none"><circle class="ok-disc" cx="24" cy
         '<circle class="ok-ring" cx="25.2" cy="25.2" r="5" stroke-width="1.9"/>'
         '<circle class="ok-core" cx="25.6" cy="25.6" r="3"/></svg>')
 
-def dot_mark():
-    """The onion mark drawn in dots, for the home hero: four rings of dots around the red core, each ring
-    off-centre like the solid mark's. The rings are separate groups so the stylesheet can turn them."""
-    from math import cos, sin, pi
-    out = ''
-    for k, (c, r, n) in enumerate(((24, 20.6, 28), (24.4, 15.6, 21), (24.8, 10.6, 14), (25.2, 5.8, 8))):
-        dots = ''.join(f'<circle cx="{c + r * cos(2 * pi * i / n):.2f}" cy="{c + r * sin(2 * pi * i / n):.2f}" r="1.1"/>'
-                       for i in range(n))
-        out += f'<g class="dm-ring dm-r{k}" style="transform-origin:{c}px {c}px">{dots}</g>'
-    return ('<svg class="dotmark" viewBox="0 0 48 48" aria-hidden="true">' + out
-            + '<circle class="dm-core" cx="25.6" cy="25.6" r="2.7" style="transform-origin:25.6px 25.6px"/></svg>')
-
 def typed(text, start=0):
     """Each character in its own span with its place in the typing order (the stylesheet types them in)."""
     return ''.join(c if c == ' ' else f'<span class="ch" style="--i:{start + i}">{e(c)}</span>' for i, c in enumerate(text))
@@ -719,7 +707,7 @@ def render_home(ts):
                      + jsonld(WEBSITE, ORG))
     out += '<main id="main"><div class="frame">'
     out += ('<section class="hero dots marks">'
-            f'<p class="hero-cmd" aria-hidden="true">{dot_mark()}<span class="cmd">{typed("vt start")} '
+            f'<p class="hero-cmd" aria-hidden="true"><span class="heromark">{MARK}</span><span class="cmd">{typed("vt start")} '
             f'<span class="bar">|</span> <span class="flag">{typed("--id", 9)}</span></span></p>'
             '<h1>Spin up a vulnerable target from your terminal.</h1>'
             '<p class="lead">Hack and learn on your own machine. Every lab starts with one command.</p>'
