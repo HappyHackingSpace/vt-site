@@ -331,15 +331,15 @@ if(m==='light'||m==='dark')d.setAttribute('data-mode',m);if(z>1&&z<=2)d.style.se
 if(s.getItem('vt-contrast')==='1')d.setAttribute('data-contrast','');}catch(e){}})();</script>
 """
 
-# top bar of every page: brand, every site link, reading settings and the theme switch
+# top bar of every page: brand, the site links written as flags of the vt command, reading settings and the theme switch
 HEADER = """<a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="top-in">
   <a class="brand" href="{root}" aria-label="Vulnerable Target, home"><span class="mk" aria-hidden="true">{mark}</span><span aria-hidden="true">vulnerable<span class="brand-2">target</span></span></a>
   <nav class="topnav" aria-label="Site">
-    <a class="tl" href="https://github.com/HappyHackingSpace/vt" target="_blank" rel="noopener">vt CLI</a>
-    <a class="tl" href="https://github.com/HappyHackingSpace/vt-templates" target="_blank" rel="noopener">Templates</a>
-    <a class="tl" href="/feed.xml">RSS</a>
-    <details class="navmenu" id="nav-more"><summary class="tl">Contribute</summary><div class="navmenu-list">
+    <a class="tl" href="https://github.com/HappyHackingSpace/vt" target="_blank" rel="noopener" aria-label="vt CLI">cli</a>
+    <a class="tl" href="https://github.com/HappyHackingSpace/vt-templates" target="_blank" rel="noopener" aria-label="Templates">templates</a>
+    <a class="tl" href="/feed.xml" aria-label="RSS">rss</a>
+    <details class="navmenu" id="nav-more"><summary class="tl" aria-label="Contribute">contribute</summary><div class="navmenu-list">
       <a href="https://github.com/HappyHackingSpace/vt-templates/issues/new" target="_blank" rel="noopener">Request or report a lab</a>
       <a href="https://github.com/HappyHackingSpace/vt-templates/pulls" target="_blank" rel="noopener">Submit a template</a>
       <a href="https://github.com/HappyHackingSpace" target="_blank" rel="noopener">GitHub</a>
@@ -809,18 +809,18 @@ def render_home(ts):
             f'<div class="stat"><b>{lab_n}</b><span>app labs</span></div></section>')
     out += feature
     out += '<section class="registry" id="labs">'
-    out += (f'<div class="rhead"><h2>Labs</h2><span class="count" role="status" aria-live="polite" aria-atomic="true"><b id="shown">{total}</b> of {total} labs</span></div>')
+    out += (f'<div class="rhead"><h2>Labs</h2><span class="count" role="status" aria-live="polite" aria-atomic="true"><b id="shown">{total}</b> of {total} labs</span>'
+            '<button type="button" class="pill clear" id="clear" hidden>Clear</button>'
+            '<label class="sortlab" for="sort">Sort</label>'
+            '<select id="sort" class="sortsel"><option value="new">Newest</option>'
+            '<option value="sev">Severity</option><option value="id">ID</option></select></div>')
     # severity only exists on CVE/advisory labs and level only on benchmarks: say so in the label,
     # otherwise picking one silently hides the other kind
     out += ('<div class="filterbar"><div class="pillrow">'
             + group('type', 'Type')
             + group('severity', 'CVE severity', order=["critical","high","medium","low"])
             + group('difficulty', 'Benchmark level', order=["Easy","Medium","Hard"])
-            + '</div>'
-            '<div class="rtools"><label class="sortlab" for="sort">Sort</label>'
-            '<select id="sort" class="sortsel"><option value="new">Newest</option>'
-            '<option value="sev">Severity</option><option value="id">ID</option></select>'
-            '<button type="button" class="pill clear" id="clear" hidden>Clear</button></div></div>')
+            + '</div></div>')
     out += f'<div class="grid" id="grid">{"".join(rows)}</div>'
     # the list starts short: the script shows the first labs and this button opens the rest
     out += '<button type="button" class="more" id="more" hidden></button>'
