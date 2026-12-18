@@ -1058,6 +1058,7 @@ def llms_txt(order):
              'the HTTP requests involved, remediation and references, plus the command that starts the lab. '
              'Labs are intentionally vulnerable: run them only on your own machine or systems you are authorised to test.', '',
              '## Catalog', '',
+             f'- [Full catalog (text)]({SITE}/llms-full.txt): every lab in one document — facts, summary, root cause, impact, exploitation steps and references',
              f'- [Lab catalog (JSON)]({SITE}/labs.json): every lab with ID, CVE, CWE, severity, summary, run command and URL',
              f'- [New labs (RSS)]({SITE}/feed.xml): the {FEED_SIZE} most recently added labs',
              f'- [Sitemap]({SITE}/sitemap.xml)', '']
@@ -1075,6 +1076,58 @@ def llms_txt(order):
               '- [vt CLI](https://github.com/HappyHackingSpace/vt): the command-line tool that starts the labs',
               '- [Lab templates](https://github.com/HappyHackingSpace/vt-templates): source of every lab', '']
     return '\n'.join(lines)
+
+def llms_full_txt(order):
+    """/llms-full.txt (llmstxt.org optional): the whole catalog as one plaintext document, so a model can
+    ingest every lab in a single fetch. Each lab carries its facts, summary, root cause, impact, exploitation
+    steps (the index.yaml chain and the raw request) and references, in Markdown. No HTML, no truncation."""
+    def para(s):
+        return ' '.join(str(s or '').split())
+    def block(label, text):
+        t = para(text)
+        return [f'### {label}', '', t, ''] if t else []
+    out = [f'# {BRAND} — full catalog', '',
+           f'> {HOME_DESC} Maintained by HappyHackingSpace.', '',
+           'Every lab is intentionally vulnerable; run each only on your own machine or systems you are '
+           'authorised to test. Canonical pages and metadata: '
+           f'{SITE}/llms.txt · {SITE}/labs.json · {SITE}/sitemap.xml.', '', '---', '']
+    for t in order:
+        info = t.get('info', {}); tid = t['id']; did = disp_id(tid); url = f'{SITE}/{did}/'
+        out += [f'## {lab_heading(t)}', '', f'URL: {url}', '']
+        facts = [f'Type: {info.get("type", "Lab")}']
+        sev = sev_of(t); score = (info.get('cvss') or {}).get('score')
+        if sev: facts.append('Severity: ' + sev + (f' (CVSS {score})' if score not in (None, '') else ''))
+        if info.get('cve'): facts.append('CVE: ' + str(info['cve']))
+        if info.get('ghsa'): facts.append('GHSA: ' + str(info['ghsa']))
+        if cwes_of(t): facts.append('CWE: ' + ', '.join(cwes_of(t)))
+        aff = info.get('affected_versions') or []
+        if aff: facts.append('Affected: ' + ', '.join(str(a) for a in aff))
+        if info.get('fixed_version'): facts.append('Fixed: ' + str(info['fixed_version']))
+        if iso_date(t.get('added_date')): facts.append('Added: ' + iso_date(t.get('added_date')))
+        out += ['- ' + '\n- '.join(facts), '', f'Run it locally: `vt start {tid}`', '']
+        out += block('Summary', info.get('description'))
+        out += block('Root cause', t.get('technical'))
+        out += block('Impact', t.get('impact'))
+        for vb in findings_of(t):
+            if vb.get('vulnerable') is False:
+                continue
+            head = para(vb.get('name') or vb.get('id') or 'Finding')
+            meth = ' '.join(x for x in (vb.get('method'), vb.get('endpoint')) if x)
+            out += [f'### Exploitation — {head}' + (f' ({meth})' if meth else ''), '']
+            if vb.get('description'): out += [para(vb['description']), '']
+            if vb.get('chain'):
+                out += [f'{i}. {para(re.sub(STEP_NO, "", str(s)))}' for i, s in enumerate(vb['chain'], 1)] + ['']
+            if vb.get('request'):
+                out += ['Request:', '', '```http', str(vb['request']).rstrip(), '```', '']
+        rem = t.get('remediation') or []
+        if isinstance(rem, str): rem = [rem]
+        if rem:
+            out += ['### Remediation', ''] + [f'- {para(r)}' for r in rem] + ['']
+        refs = [str(r) for r in refs_of(t) if r]
+        if refs:
+            out += ['### References', ''] + [f'- {r}' for r in refs] + ['']
+        out += ['---', '']
+    return '\n'.join(out)
 
 FEED_SIZE = 50
 HOME_MAX_KB = 250   # the home page embeds every lab card; warn past this so it does not bloat unnoticed
@@ -1188,6 +1241,7 @@ def main():
                     for u in urls) + '</urlset>\n')
     write(os.path.join(DIST, 'labs.json'), json.dumps(lab_catalog(order), ensure_ascii=False, indent=1) + '\n')
     write(os.path.join(DIST, 'llms.txt'), llms_txt(order))
+    write(os.path.join(DIST, 'llms-full.txt'), llms_full_txt(order))
     write(os.path.join(DIST, 'feed.xml'), rss_feed(order))
     write(os.path.join(DIST, 'robots.txt'), f'User-agent: *\nAllow: /\nSitemap: {SITE}/sitemap.xml\n')
     print(f'built {len(ts)} detail pages + home ({home_kb:.0f} KB), {aliases} legacy aliases, 404, sitemap'
