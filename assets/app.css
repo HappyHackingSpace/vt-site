@@ -35,7 +35,7 @@
 
   --display: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
   --sans: 'Hanken Grotesk', system-ui, sans-serif;
-  --read: 'IBM Plex Sans', 'Hanken Grotesk', system-ui, sans-serif;   /* long text on a lab page */
+  --read: 'Geist', 'Hanken Grotesk', system-ui, sans-serif;   /* long text on a lab page */
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --maxw: 73.75rem;
   --pad: clamp(1rem, 3.2vw, 2.5rem);
@@ -195,12 +195,12 @@ button.copy:hover { color: var(--accent); }
 .sigil { color: var(--accent); user-select: none; }
 @media (max-width: 820px) { .feature { grid-template-columns: minmax(0, 1fr); } }
 /* while a search term is set, the result list sits right under the search box */
-body.searching .stats, body.searching .feature, body.searching .how { display: none; }
+body.searching .stats, body.searching .feature { display: none; }
 
 /* ---------- home: registry ---------- */
 .registry { padding: 3.5rem var(--pad) 2.5rem; scroll-margin-top: 1rem; }
 .rhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; }
-.rhead h2, .how h2 { margin: 0; font-size: 2rem; letter-spacing: -.03em; font-weight: 700; }
+.rhead h2 { margin: 0; font-size: 2rem; letter-spacing: -.03em; font-weight: 700; }
 .rhead .count { font-family: var(--mono); color: var(--faint); font-size: .82rem; }
 .rhead .count b { color: var(--bright); font-weight: 500; }
 /* Filters are one framed panel: a cell per question, then a row for the sort order. */
@@ -267,13 +267,6 @@ body.searching .stats, body.searching .feature, body.searching .how { display: n
 .diff-Easy { color: var(--low); } .diff-Medium { color: var(--med); } .diff-Hard { color: var(--high); }
 .tag { color: var(--faint); }
 
-/* ---------- home: how it works ---------- */
-.how { padding: 3.5rem var(--pad); }
-.howlist { list-style: none; counter-reset: how; margin: 2rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 2rem; }
-.howlist li { counter-increment: how; border-top: 1px solid var(--edge); padding-top: 1rem; }
-.howlist li::before { content: counter(how, decimal-leading-zero); font-family: var(--mono); font-size: .75rem; color: var(--accent); }
-.howlist h3 { margin: .75rem 0 .35rem; font-size: 1.2rem; font-weight: 700; letter-spacing: -.02em; }
-.howlist p { margin: 0; color: var(--dim); font-size: .95rem; }
 
 /* empty search / filter result (home) */
 .empty { padding: 2rem .75rem 1rem; max-width: 62ch; }
