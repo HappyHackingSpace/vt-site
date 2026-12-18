@@ -394,7 +394,6 @@ FOOTER = """<footer><div class="wrap">
       <a href="https://github.com/HappyHackingSpace" target="_blank" rel="noopener">HappyHackingSpace on GitHub</a>
     </div>
   </div>
-  <p class="legal"><span class="legal-badge">Authorised use only</span> These environments are intentionally vulnerable. Run them only on your own machine or on systems you have explicit written permission to test. You are solely responsible for how you use them. Never point VT tooling or payloads at systems you do not own or are not authorised to assess.</p>
   <div class="fbottom">
     <a class="madeby" href="https://github.com/HappyHackingSpace" target="_blank" rel="noopener">
       Made with <span class="heart">&#9829;</span> by
@@ -403,7 +402,8 @@ FOOTER = """<footer><div class="wrap">
     </a>
     <span class="copyr"><span class="mk mk-sm" aria-hidden="true">{mark}</span>&copy; {year} Vulnerable Target</span>
   </div>
-</div></footer>
+</div><div class="legal"><p><span class="legal-badge">Authorised use only</span> These environments are intentionally vulnerable. Run them only on your own machine or on systems you have explicit written permission to test. You are solely responsible for how you use them. Never point VT tooling or payloads at systems you do not own or are not authorised to assess.</p></div>
+</footer>
 """
 
 COPY_JS = """<script>
@@ -750,7 +750,7 @@ def render_home(ts):
             '<div class="rtools"><label class="sortlab" for="sort">Sort</label>'
             '<select id="sort" class="sortsel"><option value="new">Newest</option>'
             '<option value="sev">Severity</option><option value="id">ID</option></select>'
-            '<button type="button" class="pill clear" id="clear">Clear filters</button></div></div>')
+            '<button type="button" class="pill clear" id="clear" hidden>Clear</button></div></div>')
     out += f'<div class="grid" id="grid">{"".join(rows)}</div>'
     # empty result: say what matched nothing and give the two ways forward (clear, or ask for the lab)
     out += ('<div class="empty" id="empty" hidden><p class="empty-t" id="empty-t">No labs match these filters.</p>'
@@ -802,6 +802,7 @@ def render_home(ts):
       c.style.display=ok?'':'none'; if(ok)n++;
     });
     shown.textContent=n; showEmpty(n); sync();
+    document.getElementById('clear').hidden=!term&&!Object.keys(f).length;   // nothing to clear: no button
     document.body.classList.toggle('searching',!!term);   // results move up under the search box
   }
   var em=document.getElementById('empty'), et=document.getElementById('empty-t'), er=document.getElementById('empty-request');
