@@ -102,7 +102,7 @@ html.js .ibtn.needs-js { display: inline-flex !important; }
 .brand:hover { text-decoration: none; }
 .brand-2 { color: var(--faint); font-weight: 450; }
 .brand .mk { display: inline-flex; flex: none; width: 1.6em; height: 1.6em; }
-.brand .mk svg, .copyr .mk-sm svg { width: 100%; height: 100%; }
+.brand .mk svg { width: 100%; height: 100%; }
 /* onion cross-section mark (theme-adaptive): disc=text colour, rings=page bg, core=accent */
 .ok-disc { fill: currentColor; }
 .ok-ring { fill: none; stroke: var(--bg); }
@@ -389,12 +389,11 @@ footer .legal .legal-badge { font-family: var(--mono); font-size: .75rem; font-w
 footer .fbottom { display: flex; flex-wrap: wrap; gap: .8rem 2rem; justify-content: space-between; align-items: center; padding-top: 1.2rem; border-top: 1px solid var(--line); }
 @media (max-width: 720px) { footer .fgrid { grid-template-columns: 1fr 1fr; } footer .fbrand { grid-column: 1 / -1; } }
 footer code { font-family: var(--mono); color: var(--dim); }
-.madeby { display: inline-flex; align-items: center; gap: .4rem; color: var(--dim); }
-.madeby:hover { color: var(--bright); text-decoration: none; }
-.madeby .heart { color: var(--accent); }
-.madeby .hhs-logo { width: 1.125rem; height: 1.125rem; border-radius: .25rem; }
-.copyr { display: inline-flex; align-items: center; gap: .5rem; }
-.copyr .mk-sm { display: inline-flex; width: 1.15em; height: 1.15em; color: var(--dim); }
+/* publisher: the Happy Hacking Space mark, a slash, then this site */
+.publisher { display: inline-flex; align-items: center; gap: .55rem; white-space: nowrap; }
+.publisher a { display: inline-flex; align-items: center; min-height: 2.75rem; border-radius: .5rem; }
+.pub-hhs img { width: 2.625rem; height: auto; display: block; }
+.pub-slash { width: 1.6px; height: 1.55rem; background: var(--faint); opacity: .72; transform: skewX(-21deg); margin: 0 .3rem; }
 
 /* ---------- 404 ---------- */
 .notfound { padding: clamp(3rem, 9vw, 6rem) var(--pad); }
