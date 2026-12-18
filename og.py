@@ -157,16 +157,15 @@ def render_home(out_path, stats=()):
     d = ImageDraw.Draw(img)
     d.text((W - X0, TOP // 2), 'LAB REGISTRY', font=_font(MONO, 21, 500), fill=DIM, anchor='rm')
 
-    f_a, f_b = _font(DISPLAY, 122, 800), _font(MONO, 116, 500)
+    f_a = _font(DISPLAY, 122, 800)
     mark, gap, bar = 132, 38, 7
-    wa, wb = d.textlength('vt start', font=f_a), d.textlength('--id', font=f_b)
-    x = (W - (mark + gap + wa + gap + bar + gap + wb)) / 2
+    wa = d.textlength('vt start', font=f_a)
+    x = (W - (mark + gap + wa + gap + bar)) / 2
     cy = TOP + 150
     dot_onion(d, x + mark / 2, cy + 4, mark / 46)
     x += mark + gap
     d.text((x, cy), 'vt start', font=f_a, fill=BRIGHT, anchor='lm'); x += wa + gap
-    d.rectangle([x, cy - 62, x + bar, cy + 68], fill=ACCENT); x += bar + gap
-    d.text((x, cy + 2), '--id', font=f_b, fill=BRIGHT, anchor='lm')
+    d.rectangle([x, cy - 62, x + bar, cy + 68], fill=ACCENT)   # cursor
     d.text((W / 2, cy + 142), 'Spin up a vulnerable target from your terminal.', font=_font(DISPLAY, 36, 400), fill=DIM, anchor='mm')
     d.text((W / 2, cy + 192), 'Every lab starts with one command.', font=_font(DISPLAY, 36, 400), fill=FAINT, anchor='mm')
 
@@ -265,7 +264,7 @@ def render_lab(did, tid, name, sev, out_path, info=None):
 
     # run command
     f_cmd = mono(24)
-    cmd = f'vt start --id {tid}'
+    cmd = f'vt start {tid}'
     by = (BOTTOM + H) // 2
     cw = d.textlength('$ ' + cmd, font=f_cmd)
     d.rounded_rectangle([X0, by - 30, X0 + cw + 44, by + 30], radius=12, fill=BG, outline=EDGE)

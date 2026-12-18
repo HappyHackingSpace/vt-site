@@ -40,7 +40,7 @@ Install the [vt CLI](https://github.com/HappyHackingSpace/vt) (see its README), 
 [vulnerabletarget.com](https://vulnerabletarget.com) and start it with its ID:
 
 ```sh
-vt start --id vt-2026-96654
+vt start vt-2026-96654
 ```
 
 Every lab page documents the vulnerability (summary, root cause, impact), the exploitation steps with the HTTP

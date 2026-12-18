@@ -115,7 +115,7 @@ def related_index(ts, k=3):
 # ---------------- SEO / structured data ----------------
 BRAND = 'Vulnerable Target'
 HOME_DESC = ('Reproducible, intentionally vulnerable labs: CVE reproductions, security benchmarks and app labs. '
-             'Run any of them locally with one command: vt start --id <id>.')
+             'Run any of them locally with one command: vt start <id>.')
 ORG_ID, SITE_ID = SITE + '/#org', SITE + '/#website'
 ORG = {'@type': 'Organization', '@id': ORG_ID, 'name': 'HappyHackingSpace',
        'url': 'https://github.com/HappyHackingSpace', 'logo': 'https://github.com/HappyHackingSpace.png'}
@@ -187,7 +187,7 @@ def lab_jsonld(t, url, ogimg, desc):
 def issue_url(t):
     from urllib.parse import urlencode
     tid = t['id']; did = disp_id(tid); name = t.get('info', {}).get('name', tid)
-    body = (f"Lab: {did} ({SITE}/{did}/)\nCommand: vt start --id {tid}\n\n"
+    body = (f"Lab: {did} ({SITE}/{did}/)\nCommand: vt start {tid}\n\n"
             "**What happened?**\n\n\n**What did you expect?**\n\n\n**vt version and OS**\n")
     return ISSUES + '?' + urlencode({'title': f'[{did}] Problem with lab: {name}', 'body': body})
 
@@ -461,7 +461,7 @@ document.addEventListener('click',function(ev){
 """
 
 def render_run(tid):
-    cmd = f"vt start --id {tid}"
+    cmd = f"vt start {tid}"
     return f"""<div class="run">
       <div class="prompt"><span class="sigil">$</span><span>{e(cmd)}</span></div>
       <button class="copy" data-copy="{e(cmd)}">copy</button>
@@ -652,7 +652,7 @@ def render_detail(t, related=(), newer=None, older=None):
                           f'<h2>{e(label)}</h2>{body}</section>')
 
     ogimg = f"{SITE}/og/{tid}.png" if og else f"{SITE}/og-image.png"
-    mdesc = meta_desc(desc) or meta_desc(f'{name}: a reproducible vulnerable lab. Run it locally with vt start --id {tid}.')
+    mdesc = meta_desc(desc) or meta_desc(f'{name}: a reproducible vulnerable lab. Run it locally with vt start {tid}.')
     out = head('../', title=e(title), desc=e(mdesc), canonical=e(canonical),
                ogtype='article', css='../assets/app.css', ogimg=e(ogimg),
                extra=lab_jsonld(t, canonical, ogimg, mdesc))
@@ -752,7 +752,7 @@ def render_home(ts):
             + (f'<span class="type">{e(ref_id(t))}</span>' if ref_id(t) else '') \
             + ''.join(f'<span class="tag">{e(tg)}</span>' for tg in (info.get('tags') or [])[:3])
         req = next((str(v['request']) for v in findings_of(t) if v.get('request')), '')
-        term = f'<span class="sigil">$</span> vt start --id {e(tid)}'
+        term = f'<span class="sigil">$</span> vt start {e(tid)}'
         if req:
             term += '\n\n' + hl_http('\n'.join(req.rstrip().split('\n')[:10]))
         summary = meta_desc(info.get('description'), 180).replace('`', '')
@@ -765,7 +765,7 @@ def render_home(ts):
                    + (f'<p class="feat-d">{e(summary)}</p>' if summary else '')
                    + f'<a class="btn" href="{e(did)}/">View lab <span aria-hidden="true">&rarr;</span></a></div>'
                    '<div class="term"><div class="term-h"><span>terminal</span>'
-                   f'<button class="copy" data-copy="vt start --id {e(tid)}">copy</button></div>'
+                   f'<button class="copy" data-copy="vt start {e(tid)}">copy</button></div>'
                    f'<pre class="code">{term}</pre></div></section>')
 
     out = head('./', title=f'{BRAND}: vulnerable labs you start with one command',
@@ -776,7 +776,7 @@ def render_home(ts):
     out += '<main id="main"><div class="frame">'
     out += ('<section class="hero dots marks">'
             f'<p class="hero-cmd" aria-hidden="true">{dot_mark()}<span class="cmd">{typed("vt start")} '
-            f'<span class="bar">|</span> <span class="flag">{typed("--id", 9)}</span></span></p>'
+            f'<span class="bar">|</span> <span class="flag">{typed(order[0]["id"] if order else "vt-id", 9)}</span></span></p>'
             '<h1>Spin up a vulnerable target from your terminal.</h1>'
             '<p class="lead">Hack and learn on your own machine. Every lab starts with one command.</p>'
             '<div class="searchbox" role="search">'
@@ -998,7 +998,7 @@ def lab_catalog(order):
                'cwe': ', '.join(cwes_of(t)) or None, 'severity': sev_of(t) or None, 'cvss': cvss.get('score'),
                'difficulty': info.get('difficulty') or None, 'targets': info.get('targets') or [],
                'tags': info.get('tags') or [], 'added': iso_date(t.get('added_date')) or None,
-               'summary': meta_desc(info.get('description'), 300), 'run': f'vt start --id {tid}'}
+               'summary': meta_desc(info.get('description'), 300), 'run': f'vt start {tid}'}
         out.append({k: v for k, v in rec.items() if v not in (None, '')})
     return out
 
@@ -1054,7 +1054,7 @@ def rss_feed(order):
                      f'      <guid isPermaLink="true">{x(url)}</guid>\n'
                      + (f'      <pubDate>{rfc822(t)}</pubDate>\n' if rfc822(t) else '')
                      + ''.join(f'      <category>{x(c)}</category>\n' for c in cats)
-                     + f'      <description>{x(body + " Run it: vt start --id " + tid)}</description>\n'
+                     + f'      <description>{x(body + " Run it: vt start " + tid)}</description>\n'
                      '    </item>\n')
     newest = next((rfc822(t) for t in order if rfc822(t)), '')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
