@@ -32,6 +32,8 @@
   <a href="https://vulnerabletarget.com"><img src="docs/screenshot.jpg" alt="The Vulnerable Target registry: search, filters and lab cards" width="860"></a>
 </p>
 
+English · [Kurmancî](README.kmr.md)
+
 ---
 
 ## Run a lab
