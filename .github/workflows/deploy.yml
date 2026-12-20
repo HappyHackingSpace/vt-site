@@ -45,6 +45,8 @@ jobs:
       # icons and per-lab OG images.
       - name: Build site
         run: |
+          # The hhs runner does not refresh its package lists, so install fails without an update.
+          sudo apt-get update
           sudo apt-get install -y --no-install-recommends fonts-dejavu-core   # fonts for the OG images
           pip install Pillow
           python3 build.py
