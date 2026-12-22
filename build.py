@@ -13,11 +13,13 @@ CI:     .github/workflows/deploy.yml runs this and publishes dist/ to GitHub Pag
 import hashlib, json, os, shutil, html, sys, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+OG_ERROR = ''
 try:  # per-lab share images need Pillow (CI installs it); otherwise every page uses /og-image.png
     sys.path.insert(0, HERE)
     import og
-except ImportError:
+except ImportError as err:   # REQUIRE_OG=1 turns this fallback into a failed build (see main)
     og = None
+    OG_ERROR = str(err)
 # local: a vt-templates checkout next to vt-site wins (freshest data);
 # CI: deploy.yml copies the upstream file to assets/templates.json
 CANDIDATES = [
@@ -45,7 +47,19 @@ def year_of(t):
     return parts[1] if len(parts) > 1 and parts[1].isdigit() else ''
 
 def sev_of(t):
-    return ((t.get('info', {}).get('cvss') or {}).get('severity') or '').lower()
+    """The severity of a lab in lower case, '' when unknown. The declared severity wins.
+    Without one, the CVSS score gives it (the CVSS v3.1 rating scale); a score of 0 or outside 0.1-10 gives none."""
+    cvss = t.get('info', {}).get('cvss') or {}
+    declared = str(cvss.get('severity') or '').lower()
+    if declared:
+        return declared
+    try:
+        score = float(cvss.get('score'))
+    except (TypeError, ValueError):
+        return ''
+    if not score <= 10:   # also stops NaN
+        return ''
+    return next((name for floor, name in ((9, 'critical'), (7, 'high'), (4, 'medium'), (0.1, 'low')) if score >= floor), '')
 
 def refs_of(t):
     return t.get('references') or t.get('info', {}).get('references') or []
@@ -73,7 +87,8 @@ def cwes_of(t):
     return list(dict.fromkeys(found)) or ([str(t['info']['cwe'])] if t.get('info', {}).get('cwe') else [])
 
 def newest_first(ts):
-    return sorted(ts, key=lambda x: str(x.get('added_date') or ''), reverse=True)
+    """Newest lab first. Labs added on the same date go by ID, so the order never depends on the input order."""
+    return sorted(ts, key=lambda x: (str(x.get('added_date') or ''), str(x.get('id'))), reverse=True)
 
 def is_new(t):
     try:
@@ -184,11 +199,41 @@ def lab_jsonld(t, url, ogimg, desc):
         {'@type': 'ListItem', 'position': 2, 'name': did, 'item': url}]}
     return jsonld(art, crumbs, ORG, WEBSITE)
 
+TEMPLATES_BLOB = 'https://github.com/HappyHackingSpace/vt-templates/blob/main/'
+
+def lab_dir(t):
+    """The folder of the lab in vt-templates, e.g. 'cves/vt-2026-25512'. Empty when the category is unknown."""
+    cat = t.get('category')
+    if not cat:
+        return ''
+    # shortcut: category is only the first folder and the xbow benchmarks sit one level deeper;
+    # drop this line when templates.json carries the real path of each lab
+    if cat == 'benchmarks' and t['id'].startswith('vt-xbow-'):
+        cat += '/xbow'
+    return f'{cat}/{t["id"]}'
+
 def edit_url(t):
     """Link to the lab's index.yaml in vt-templates, so a reader can propose a fix on GitHub.
     Empty when the category (its folder) is unknown, so the link is left out rather than broken."""
-    cat = t.get('category')
-    return f'https://github.com/HappyHackingSpace/vt-templates/blob/main/{cat}/{t["id"]}/index.yaml' if cat else ''
+    return f'{TEMPLATES_BLOB}{lab_dir(t)}/index.yaml' if lab_dir(t) else ''
+
+def http_url(s):
+    """The value without outer spaces when it is an http(s) URL, else ''. Only such a value may become a link:
+    a browser runs 'javascript:' and 'data:' URLs."""
+    s = str(s).strip()
+    return s if re.match(r'https?://', s, re.I) else ''
+
+# files of a lab named under poc: the label shown for each key (any other key shows its own name)
+POC_LABEL = {'semgrep': 'Semgrep rule', 'bambda': 'Burp Bambda'}
+
+def poc_files(t, key, value):
+    """One line for the files that a poc key names, each linked to the file in the lab's folder.
+    A value that is not a plain file name stays text."""
+    names = [str(x) for x in (value if isinstance(value, list) else [value])]
+    folder = lab_dir(t)
+    items = [f'<a href="{e(TEMPLATES_BLOB + folder + "/" + n)}">{e(n)}</a>'
+             if folder and re.fullmatch(r'\w[\w.-]*', n) else e(n) for n in names]
+    return f'<p class="note">{e(POC_LABEL.get(key, key))}: {", ".join(items)}</p>'
 
 
 def issue_url(t):
@@ -224,12 +269,31 @@ def _hl_body(body):
             out.append(html.escape(ln))
     return '\n'.join(out)
 
+INLINE_CODE = re.compile(r'`([^`]+)`|https?://[^\s"`]+')   # a backtick span, else a bare URL
+CLOSERS = {')': '(', ']': '[', '}': '{', '>': '<'}
+
+def split_url(url):
+    """(url, tail): the punctuation that ends the sentence, not the URL, moves to the tail.
+    A closing bracket stays when the URL opens it: http://a/wiki/Foo_(bar), http://host:<port>/."""
+    end = len(url)
+    while end:
+        c = url[end - 1]
+        if c in '.,;:!?\'' or (c in CLOSERS and url.count(c, 0, end) > url.count(CLOSERS[c], 0, end)):
+            end -= 1
+        else:
+            break
+    return url[:end], url[end:]
+
 def inline(txt):
     """Escape, render `backtick` spans as inline code, and style bare http(s) URLs as code too,
-    so commands and links in prose read as code without needing backticks in the source."""
-    t = html.escape(str(txt))
-    t = re.sub(r'`([^`]+)`', r'<code class="ic">\1</code>', t)
-    return re.sub(r'(?<!ic">)(https?://[^\s<>"]+)', r'<code class="ic">\1</code>', t)
+    so commands and links in prose read as code without needing backticks in the source.
+    A URL inside a backtick span is part of that span."""
+    s = str(txt); out = []; pos = 0
+    for m in INLINE_CODE.finditer(s):
+        code, tail = (m.group(1), '') if m.group(1) is not None else split_url(m.group(0))
+        out.append(f'{html.escape(s[pos:m.start()])}<code class="ic">{html.escape(code)}</code>{html.escape(tail)}')
+        pos = m.end()
+    return ''.join(out) + html.escape(s[pos:])
 
 # The mark that starts a list line: "-", "*", "•", "1." or "1)".
 LIST_MARK = re.compile(r'^\s*([-*•]|\d+[.)])\s+')
@@ -300,7 +364,7 @@ HEAD = """<!DOCTYPE html>
 <meta property="og:image" content="{ogimg}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Vulnerable Target: spin up a vulnerable target from your terminal">
+<meta property="og:image:alt" content="{ogalt}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -359,9 +423,17 @@ HEADER = """<a class="skip" href="#main">Skip to content</a>
 </div></header>
 """
 
+HOME_OG_ALT = 'Vulnerable Target: spin up a vulnerable target from your terminal'   # what /og-image.png shows
+
 def head(root, **kw):
-    """<head> plus the top bar. root is the path back to the site root from the page ('./', '../' or '/')."""
-    return HEAD.format(css_version=css_version(), **kw).replace('<!--prefs-->', PREFS_JS) + HEADER.replace('{root}', root).replace('{mark}', MARK)
+    """<head> plus the top bar. root is the path back to the site root from the page ('./', '../' or '/').
+    ogalt describes the share image (default: the site image). An empty canonical is for a page
+    that has no address of its own (404): the canonical and og:url lines are left out."""
+    kw.setdefault('ogalt', e(HOME_OG_ALT))
+    out = HEAD.format(css_version=css_version(), **kw)
+    if not kw['canonical']:
+        out = out.replace('<link rel="canonical" href="">\n', '').replace('<meta property="og:url" content="">\n', '')
+    return out.replace('<!--prefs-->', PREFS_JS) + HEADER.replace('{root}', root).replace('{mark}', MARK)
 
 UI_JS = """<script>
 (function(){
@@ -495,7 +567,7 @@ def render_detail(t, related=(), newer=None, older=None):
     diff = info.get('difficulty')
     if diff:
         chips.append(f'<span class="diff diff-{e(diff)}">{e(diff)}</span>')
-    for tg in (info.get('tags') or [])[:4]:
+    for tg in info.get('tags') or []:
         chips.append(f'<span class="tag">{e(tg)}</span>')
 
     # ---- spec rail: every metadata field present ----
@@ -622,7 +694,7 @@ def render_detail(t, related=(), newer=None, older=None):
                 items = ''.join(f'<li>{e(re.sub(STEP_NO, "", str(s)))}</li>' for s in pvv)
                 body += f'<div class="io"><span class="lbl">MANUAL STEPS</span><ol class="steps">{items}</ol></div>'
                 continue
-            body += f'<p class="note">{e(pk)}: {e(pvv if isinstance(pvv, str) else json.dumps(pvv))}</p>'
+            body += poc_files(t, pk, pvv)
         if body: secs.append(('poc', 'Exploitation & proof of concept', body))  # e() escapes it once
 
     tl = t.get('disclosure_timeline')
@@ -647,7 +719,8 @@ def render_detail(t, related=(), newer=None, older=None):
 
     refs = refs_of(t)
     if refs:
-        secs.append(('references', 'References', '<ul class="refs">' + ''.join(f'<li><a href="{e(r)}">{e(r)}</a></li>' for r in refs) + '</ul>'))
+        items = ''.join(f'<li><a href="{e(http_url(r))}">{e(http_url(r))}</a></li>' if http_url(r) else f'<li>{e(r)}</li>' for r in refs)
+        secs.append(('references', 'References', f'<ul class="refs">{items}</ul>'))
 
     if related:
         items = ''.join(f'<li><a href="../{e(disp_id(o["id"]))}/"><span class="catno">{e(disp_id(o["id"]))}</span>'
@@ -665,6 +738,7 @@ def render_detail(t, related=(), newer=None, older=None):
     mdesc = meta_desc(desc) or meta_desc(f'{name}: a reproducible vulnerable lab. Run it locally with vt start {tid}.')
     out = head('../', title=e(title), desc=e(mdesc), canonical=e(canonical),
                ogtype='article', css='../assets/app.css', ogimg=e(ogimg),
+               ogalt=e(lab_heading(t) if og else HOME_OG_ALT),   # the lab image shows the ID and the name
                extra=lab_jsonld(t, canonical, ogimg, mdesc))
     out += '<main id="main"><div class="frame">'
     out += ('<header class="dhero dots marks">'
@@ -794,7 +868,7 @@ def render_home(ts):
             '<div class="searchbox" role="search">'
             '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
             '<input type="search" id="q" class="bigsearch" aria-label="Search labs" aria-keyshortcuts="/" '
-            'placeholder="Search by id, CVE, product or tag" autocomplete="off">'
+            'placeholder="Search labs" autocomplete="off">'
             '<kbd class="kbdhint" aria-hidden="true">/</kbd>'
             '<a class="go" href="#labs" aria-label="Go to the results">'
             '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>'
@@ -950,7 +1024,7 @@ def render_home(ts):
 # ---------------- 404 + legacy URL redirects ----------------
 def render_404():
     out = head('/', title=f'Not found | {BRAND}', desc='This page does not exist.',
-               canonical=SITE + '/404', ogtype='website', css='/assets/app.css',
+               canonical='', ogtype='website', css='/assets/app.css',   # served for every missing path: no address of its own
                ogimg=SITE + '/og-image.png', extra='<meta name="robots" content="noindex">\n')
     from urllib.parse import urlencode
     request = ISSUES + '?' + urlencode({'title': '[Lab request] ', 'body': LAB_REQUEST_BODY.format(url='')})
@@ -999,9 +1073,19 @@ function vtSuggestCard(x){
 </script>
 """
 
+# The last segment of a path, decoded. A path with a malformed % sequence ("/VT-2025-1%") makes
+# decodeURIComponent throw: then each valid sequence is decoded on its own and the rest is dropped.
+PATH_SEGMENT_JS = """function vtPathSegment(path){
+  var p;
+  try{p=decodeURIComponent(path);}
+  catch(err){p=path.replace(/(%[0-9A-Fa-f]{2})+/g,function(m){try{return decodeURIComponent(m);}catch(err){return '';}}).replace(/%/g,'');}
+  return p.split('/').filter(Boolean).pop()||'';
+}"""
+
 NOTFOUND_JS = """<script>
+""" + PATH_SEGMENT_JS + """
 (function(){
-  var seg=decodeURIComponent(location.pathname).split('/').filter(Boolean).pop()||'';
+  var seg=vtPathSegment(location.pathname);
   if(!/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(seg)||/\\.(html?|php|png|jpe?g|svg|css|js|xml|txt|json)$/i.test(seg))return;
   var s=document.getElementById('nf-search'), r=document.getElementById('nf-request'), l=document.getElementById('nf-lead'),
       quoted='\\u201c'+seg+'\\u201d';
@@ -1056,8 +1140,9 @@ def llms_txt(order):
               ('App labs', lambda t: t['info'].get('type') == 'Lab'),
               ('Benchmarks', lambda t: t['info'].get('type') == 'Benchmark')]
     lines = [f'# {BRAND}', '', f'> {HOME_DESC} Maintained by HappyHackingSpace.', '',
-             'Each lab page documents the vulnerability (summary, root cause, impact), the exploitation steps with '
-             'the HTTP requests involved, remediation and references, plus the command that starts the lab. '
+             'Every lab page has a summary, references and the command that starts the lab. '
+             'Where the template documents them, the page also shows the root cause, the impact, '
+             'the exploitation steps with the HTTP requests involved and the remediation. '
              'Labs are intentionally vulnerable: run them only on your own machine or systems you are authorised to test.', '',
              '## Catalog', '',
              f'- [Full catalog (text)]({SITE}/llms-full.txt): every lab in one document — facts, summary, root cause, impact, exploitation steps and references',
@@ -1150,7 +1235,7 @@ def rss_feed(order):
         title = lab_heading(t)
         body = meta_desc(info.get('description'), 400) or name
         sev = sev_of(t); cats = [info.get('type', 'Lab')] + ([sev] if sev else [])
-        author = str(info.get('author') or 'omarkurt')
+        author = str(info.get('author') or ORG['name'])
         score = (info.get('cvss') or {}).get('score'); aff = info.get('affected_versions') or []
         # rich HTML body so feed readers show the facts and the run command, not just one line
         facts = [f'<li><strong>Type:</strong> {x(info.get("type", "Lab"))}</li>']
@@ -1186,19 +1271,120 @@ def write(path, text):
     with open(path, 'w') as f:
         f.write(text)
 
+# ---------------- loading: one template with a wrong type must not stop the build ----------------
+# The pages read each field as one type (docs/SCHEMA.md). load_templates() makes every value that type,
+# so the code above needs no type checks. vt-templates validates strictly; the site only has to stay up.
+def as_text(v):
+    """A number becomes text. A list or an object has no text form: None, the field is dropped."""
+    return v if isinstance(v, str) else str(v) if isinstance(v, (int, float)) else None
+
+def as_list(v):
+    """A list of texts. One value becomes a list of one; an item that is a list or an object is dropped."""
+    return [x for x in map(as_text, v if isinstance(v, list) else [v]) if x is not None]
+
+def as_text_or_list(v):
+    return as_list(v) if isinstance(v, list) else as_text(v)
+
+def as_owasp(v):
+    """Older templates give OWASP as an object ({'category': 'A03:2021', 'name': 'Injection'}): its values are kept."""
+    return as_text_or_list(list(v.values()) if isinstance(v, dict) else v)
+
+def as_dict(v):
+    return v if isinstance(v, dict) else None
+
+def as_score(v):
+    """A CVSS score stays a number or a text, so labs.json keeps its type."""
+    return v if isinstance(v, (str, int, float)) and not isinstance(v, bool) else None
+
+def as_records(v):
+    """A list (payloads, timeline) whose items the page reads one by one and type-checks itself."""
+    return v if isinstance(v, list) else None
+
+CVSS_FIELDS = {'score': as_score, 'severity': as_text, 'metrics': as_text}
+FINDING_FIELDS = dict(
+    {k: as_text for k in ('id', 'name', 'description', 'method', 'endpoint', 'param', 'location', 'cwe',
+                          'precondition', 'request', 'response', 'note', 'payload_details')},
+    chain=as_list, highlight=as_text_or_list, payloads=as_records, indicators=as_dict, authentication=as_dict)
+INFO_FIELDS = dict(
+    {k: as_text for k in ('name', 'description', 'author', 'type', 'cve', 'ghsa', 'ghsl', 'cwe', 'difficulty', 'fixed_version')},
+    cvss=as_dict, cvss_v4=as_dict,
+    **{k: as_list for k in ('targets', 'tags', 'references', 'affected_versions', 'patched_versions')})
+TOP_FIELDS = dict(
+    {k: as_text for k in ('technical', 'impact', 'category', 'added_date')},
+    info=as_dict, poc=as_dict, providers=as_dict, references=as_list, disclosure_timeline=as_records,
+    owasp=as_owasp, **{k: as_text_or_list for k in ('remediation', 'remedy', 'post-install')})
+ID_OK = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')   # the ID is a folder name in dist/ and a URL segment
+
+def clean_fields(node, fields, where, warn):
+    """Make each listed field of node the type its converter gives. A value with no such form is removed.
+    Each change is reported through warn; a null is removed without a report."""
+    for key, convert in fields.items():
+        if key not in node:
+            continue
+        old = node[key]
+        new = None if old is None else convert(old)
+        if new is None:
+            del node[key]
+        else:
+            node[key] = new
+        if old is not None and (new != old or type(new) is not type(old)):
+            warn(f'{where}{key}: {type(old).__name__} {"dropped" if new is None else "made " + type(new).__name__}')
+
+def clean_template(t, warn=lambda msg: None):
+    """Give every field of the template t the type the pages expect, in place. Returns t."""
+    clean_fields(t, TOP_FIELDS, '', warn)
+    info = t.setdefault('info', {})
+    clean_fields(info, INFO_FIELDS, 'info.', warn)
+    for key in ('cvss', 'cvss_v4'):
+        clean_fields(info.get(key) or {}, CVSS_FIELDS, f'info.{key}.', warn)
+    clean_fields(t.get('poc') or {}, {k: as_list for k in t.get('poc') or {}}, 'poc.', warn)
+    for name, provider in (t.get('providers') or {}).items():
+        if isinstance(provider, dict):
+            clean_fields(provider, {'image': as_text, 'ports': as_records}, f'providers.{name}.', warn)
+    for i, finding in enumerate(findings_of(t)):
+        where = f'vulnerabilities[{i}].'
+        clean_fields(finding, FINDING_FIELDS, where, warn)
+        clean_fields(finding.get('indicators') or {}, {'success': as_list, 'failure': as_list}, where + 'indicators.', warn)
+    return t
+
+def load_templates(path):
+    """Read templates.json and return the templates that the site can build, each with clean types.
+    A record that is not an object, or has no usable or a repeated ID, is skipped.
+    Each fix and each skip is one WARNING line on stderr. A file that is not a list stops the build."""
+    with open(path) as f:
+        data = json.load(f)
+    if not isinstance(data, list):
+        print(f'{path}: expected a list of templates, found {type(data).__name__}', file=sys.stderr)
+        sys.exit(1)
+    out, seen = [], set()
+    for i, t in enumerate(data):
+        tid = t.get('id') if isinstance(t, dict) else None
+        usable = isinstance(tid, str) and ID_OK.fullmatch(tid)
+        if not usable or tid in seen:
+            print(f'WARNING: template {i} skipped: {"repeated" if usable else "no usable"} id ({str(tid)[:60]!r})',
+                  file=sys.stderr)
+            continue
+        seen.add(tid)
+        out.append(clean_template(t, lambda msg: print(f'WARNING: {tid}: {msg}', file=sys.stderr)))
+    return out
+
 def main():
+    if os.environ.get('REQUIRE_OG') == '1' and not og:   # before dist/ is touched
+        print(f'REQUIRE_OG=1 but the per-lab share images cannot be drawn: {OG_ERROR}. Install Pillow.', file=sys.stderr)
+        sys.exit(1)
     src = next((p for p in CANDIDATES if os.path.exists(p)), None)
     if not src:
         print('no templates.json found'); sys.exit(1)
-    ts = json.load(open(src))
+    ts = load_templates(src)
     print(f'source: {os.path.relpath(src)}  ({len(ts)} templates)')
     if os.path.isdir(DIST): shutil.rmtree(DIST)
-    os.makedirs(os.path.join(DIST, 'assets'), exist_ok=True)
+    os.makedirs(os.path.join(DIST, 'assets', 'brand'))
     shutil.copy(os.path.join(HERE, 'assets', 'app.css'), os.path.join(DIST, 'assets', 'app.css'))
 
-    # brand: mark masters + brand page at /assets/brand/, web icons + share image at the site root
+    # brand: only the files the pages ask for are published. The publisher mark keeps its path,
+    # the web icons and the share image go to the site root. The rest of assets/brand is working material.
     brand = os.path.join(HERE, 'assets', 'brand')
-    shutil.copytree(brand, os.path.join(DIST, 'assets', 'brand'))
+    shutil.copy(os.path.join(brand, 'hhs.svg'), os.path.join(DIST, 'assets', 'brand', 'hhs.svg'))
     web = os.path.join(brand, 'web')
     for fn in ('favicon.ico', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png',
                'maskable-512.png', 'site.webmanifest', 'og-image.png'):

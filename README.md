@@ -45,8 +45,9 @@ Install the [vt CLI](https://github.com/HappyHackingSpace/vt) (see its README), 
 vt start vt-2026-96654
 ```
 
-Every lab page documents the vulnerability (summary, root cause, impact), the exploitation steps with the HTTP
-requests involved, remediation and references.
+Every lab page has a summary, references and the command that starts the lab. Where the template documents
+them, the page also shows the root cause, the impact, the exploitation steps with the HTTP requests involved and
+the remediation.
 
 > [!WARNING]
 > These environments are intentionally vulnerable. Run them only on your own machine or on systems you have
@@ -66,7 +67,7 @@ into the website: `build.py` is a dependency-free static site generator that wri
 | `feed.xml` | RSS feed of the newest labs (linked from every page for feed readers). |
 | `llms.txt`, `labs.json` | Machine-readable catalogue for AI answer engines. |
 | `sitemap.xml`, `robots.txt` | The usual. |
-| `og/<id>.png` | Per-lab share image, drawn by `og.py` when Pillow is installed (CI installs it). |
+| `og/<id>.png` | Per-lab share image, drawn by `og.py` when Pillow is installed (CI installs it). Without Pillow every page uses the site image; with `REQUIRE_OG=1` the build fails instead. |
 
 ## How a new lab reaches the site
 

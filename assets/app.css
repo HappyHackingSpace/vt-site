@@ -439,6 +439,12 @@ footer code { font-family: var(--mono); color: var(--dim); }
 .dm-r0 { opacity: .5; } .dm-r1 { opacity: .68; } .dm-r2 { opacity: .85; }
 .dm-core { fill: var(--accent); }
 .hero-cmd .cmd { white-space: nowrap; }
+/* narrow screens: the command is wider than the window (the longest lab ID has 20 characters),
+   so the ID takes its own line and the type follows the window width */
+@media (max-width: 35rem) {
+  .hero-cmd { font-size: clamp(1.25rem, 8vw, 2.2rem); }
+  .hero-cmd .flag { display: block; }
+}
 /* motion only for readers who have not asked for less of it; without it everything simply stands finished */
 @media (prefers-reduced-motion: no-preference) {
   .dm-ring { animation: dm-turn 80s linear infinite; }
