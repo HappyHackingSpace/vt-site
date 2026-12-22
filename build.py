@@ -195,7 +195,7 @@ def lab_jsonld(t, url, ogimg, desc):
     if about:
         art['about'] = about
     crumbs = {'@type': 'BreadcrumbList', 'itemListElement': [
-        {'@type': 'ListItem', 'position': 1, 'name': 'Targets', 'item': SITE + '/'},
+        {'@type': 'ListItem', 'position': 1, 'name': 'Labs', 'item': SITE + '/'},
         {'@type': 'ListItem', 'position': 2, 'name': did, 'item': url}]}
     return jsonld(art, crumbs, ORG, WEBSITE)
 
@@ -224,7 +224,7 @@ def http_url(s):
     return s if re.match(r'https?://', s, re.I) else ''
 
 # files of a lab named under poc: the label shown for each key (any other key shows its own name)
-POC_LABEL = {'semgrep': 'Semgrep rule', 'bambda': 'Burp Bambda'}
+POC_LABEL = {'nuclei': 'Nuclei detection', 'semgrep': 'Semgrep rule', 'bambda': 'Burp Bambda'}
 
 def poc_files(t, key, value):
     """One line for the files that a poc key names, each linked to the file in the lab's folder.
@@ -530,14 +530,22 @@ PUBLISHER_JS = """<script>
 })();
 </script>"""
 
+# The result of a copy is also said to a screen reader: the status region is in the page before its text changes.
+# Without a clipboard (a page opened over http, a refused permission) the browser's own box holds the command, selected.
 COPY_JS = """<script>
-document.addEventListener('click',function(ev){
-  var b=ev.target.closest('[data-copy]'); if(!b)return;
-  navigator.clipboard.writeText(b.getAttribute('data-copy')).then(function(){
-    var t=b.textContent; b.textContent='copied'; b.classList.add('copied');
-    setTimeout(function(){b.textContent=t; b.classList.remove('copied');},1200);
+(function(){
+  var say=document.createElement('span'); say.className='sr'; say.setAttribute('role','status'); document.body.appendChild(say);
+  document.addEventListener('click',function(ev){
+    var b=ev.target.closest('[data-copy]'); if(!b||b.classList.contains('copied'))return;
+    var text=b.getAttribute('data-copy');
+    function ask(){window.prompt('Copy the command:',text);}
+    if(!navigator.clipboard){ask();return;}
+    navigator.clipboard.writeText(text).then(function(){
+      var t=b.textContent; b.textContent='copied'; b.classList.add('copied'); say.textContent='Command copied';
+      setTimeout(function(){b.textContent=t; b.classList.remove('copied'); say.textContent='';},1200);
+    },ask);
   });
-});
+})();
 </script>
 """
 
@@ -577,6 +585,12 @@ def render_detail(t, related=(), newer=None, older=None):
         spec.append(f'<div class="srow{" wide" if wide else ""}"><dt>{e(k)}</dt>'
                     f'<dd class="{"plain" if plain else ""}">{v}</dd></div>')
     def metrics(m): return f'<div class="metrics">{e(m).replace("/", "/<wbr>")}</div>' if m else ''
+    def vrow(k, v):
+        # a version range holds commas itself (">= 1.0, < 1.4"): several ranges take a line each
+        if isinstance(v, list) and len(v) > 1:
+            srow(k, ''.join(f'<div>{e(x)}</div>' for x in v), wide=True)
+        elif v:
+            srow(k, e(v[0] if isinstance(v, list) else v))
     # Type, difficulty, severity and score are chips in the header: the rail does not repeat them.
     if info.get('simulated'): srow('Simulated', 'yes')
     if cve: srow('CVE', f'<a href="https://nvd.nist.gov/vuln/detail/{e(cve)}">{e(cve)}</a>')
@@ -590,15 +604,13 @@ def render_detail(t, related=(), newer=None, older=None):
     c4 = info.get('cvss_v4') or {}
     if c4.get('score') not in (None, ''):
         srow('CVSS v4', e(f"{c4.get('score','')} {c4.get('severity','')}".strip()) + metrics(c4.get('metrics', '')), wide=True)
-    av = info.get('affected_versions')
-    if av: srow('Affected', e(', '.join(av) if isinstance(av, list) else av))
+    vrow('Affected', info.get('affected_versions'))
     if info.get('fixed_version'): srow('Fixed', e(info['fixed_version']))
-    pv = info.get('patched_versions')
-    if pv: srow('Patched', e(', '.join(pv) if isinstance(pv, list) else pv))
+    vrow('Patched', info.get('patched_versions'))
     if t.get('owasp'):
         ow = t['owasp']; srow('OWASP', e(', '.join(ow) if isinstance(ow, list) else str(ow)))
     tgs = info.get('targets')
-    if tgs: srow('Targets', e(', '.join(tgs) if isinstance(tgs, list) else tgs), plain=True)
+    if tgs: srow('Product', e(', '.join(tgs) if isinstance(tgs, list) else tgs), plain=True)   # "target" and "lab" name the page itself
     srow('Author', e(info.get('author', '')), plain=True)
     if t.get('added_date'): srow('Added', e(str(t['added_date'])[:10]))
     if t.get('category'): srow('Category', e(t['category']))
@@ -608,7 +620,7 @@ def render_detail(t, related=(), newer=None, older=None):
             if pc.get('image'): extra.append(e(pc['image']))
             if pc.get('ports'): extra.append('ports ' + e(', '.join(str(x) for x in pc['ports'])))
         val += ''.join(metrics(x) for x in extra)   # one fact per line
-        srow('Lab', val)
+        srow('Provider', val)
 
     # ---- sections ----
     secs = []
@@ -670,7 +682,7 @@ def render_detail(t, related=(), newer=None, older=None):
             if vb.get('request'): body += f'<div class="io"><span class="lbl">REQUEST</span><pre class="code">{hl_http(vb["request"].rstrip())}</pre></div>'
             if vb.get('response'): body += f'<div class="io"><span class="lbl">RESPONSE</span><pre class="code">{hl_http(vb["response"].rstrip())}</pre></div>'
             if vb.get('highlight'):
-                hl = vb['highlight']; body += f'<p class="note">Highlight: <code class="nuc">{e(", ".join(hl) if isinstance(hl, list) else str(hl))}</code></p>'
+                hl = vb['highlight']; body += f'<p class="note">Highlight: <code class="ic">{e(", ".join(hl) if isinstance(hl, list) else str(hl))}</code></p>'
             if vb.get('payloads'):
                 body += '<div class="io"><span class="lbl">PAYLOADS</span><div class="payloads">'
                 for p in vb['payloads']:
@@ -687,7 +699,7 @@ def render_detail(t, related=(), newer=None, older=None):
                 def ic(arr, c): return ''.join(f'<code class="ind {c}">{e(x)}</code>' for x in (arr or []))
                 body += '<div class="io"><span class="lbl">INDICATORS</span><div class="inds">' + ic(ind.get('success'), 'ok') + ic(ind.get('failure'), 'no') + '</div></div>'
             if vb.get('note'): body += f'<p class="note">{e(vb["note"].strip())}</p>'
-        if nuclei: body += f'<p class="nucline">Nuclei detection: <code class="nuc">{e(", ".join(nuclei))}</code></p>'
+        if nuclei: body += poc_files(t, 'nuclei', nuclei)
         for pk, pvv in poc.items():
             if pk == 'nuclei': continue
             if pk == 'manual' and isinstance(pvv, list):
@@ -717,13 +729,14 @@ def render_detail(t, related=(), newer=None, older=None):
         rows = ''.join(f'<div class="srow"><dt>{e(k)}</dt><dd>{e(v if isinstance(v,(str,int,float)) else json.dumps(v))}</dd></div>' for k, v in md.items())
         secs.append(('metadata', 'Metadata', f'<dl class="spec meta-inline">{rows}</dl>'))
 
-    refs = refs_of(t)
+    # a template lists its own page among the references: on that page the link leads nowhere new
+    refs = [r for r in refs_of(t) if http_url(r).rstrip('/').lower() != canonical.rstrip('/').lower()]
     if refs:
         items = ''.join(f'<li><a href="{e(http_url(r))}">{e(http_url(r))}</a></li>' if http_url(r) else f'<li>{e(r)}</li>' for r in refs)
         secs.append(('references', 'References', f'<ul class="refs">{items}</ul>'))
 
     if related:
-        items = ''.join(f'<li><a href="../{e(disp_id(o["id"]))}/"><span class="catno">{e(disp_id(o["id"]))}</span>'
+        items = ''.join(f'<li><a href="../{e(disp_id(o["id"]))}/"><span class="catno">{e(disp_id(o["id"]))}</span> '   # the space parts ID and name in the link's spoken name
                         f'<span class="rel-t">{e(o.get("info", {}).get("name", o["id"]))}</span></a></li>' for o in related)
         secs.append(('related', 'Related labs', f'<ul class="related">{items}</ul>'))
 
@@ -742,7 +755,7 @@ def render_detail(t, related=(), newer=None, older=None):
                extra=lab_jsonld(t, canonical, ogimg, mdesc))
     out += '<main id="main"><div class="frame">'
     out += ('<header class="dhero dots marks">'
-            f'<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Targets</a> / <span aria-current="page">{e(did)}</span></nav>'
+            f'<nav class="crumbs" aria-label="Breadcrumb"><a href="../">Labs</a> / <span aria-current="page">{e(did)}</span></nav>'
             f'<div class="catno">{e(did)}</div>'
             f'<h1>{e(name)}</h1><div class="chips">{"".join(chips)}</div>'
             f'<div class="runblock"><h2>Run this lab</h2>{render_run(tid)}'
@@ -760,7 +773,7 @@ def render_detail(t, related=(), newer=None, older=None):
     for o, rel, cls, key in ((newer, 'prev', 'pg-newer', 'Newer lab'), (older, 'next', 'pg-older', 'Older lab')):
         if o:
             od = disp_id(o['id'])
-            pager += (f'<a class="{cls}" rel="{rel}" href="../{e(od)}/"><span class="pg-k">{key}</span>'
+            pager += (f'<a class="{cls}" rel="{rel}" href="../{e(od)}/"><span class="pg-k">{key}</span> '
                       f'<span class="pg-t"><span class="catno">{e(od)}</span> {e(o.get("info", {}).get("name", o["id"]))}</span></a>')
     if pager:
         out += f'<nav class="pager" aria-label="Browse labs">{pager}</nav>'

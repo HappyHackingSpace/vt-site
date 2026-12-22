@@ -62,6 +62,33 @@ class ReferenceLinks(unittest.TestCase):   # T2
         self.assertIn('http://ok.test/b', links)
 
 
+class RailVersions(unittest.TestCase):
+    def test_several_ranges_take_a_line_each(self):
+        t = template(); t['info']['affected_versions'] = ['>= 1.0, < 1.4', '>= 2.0, < 2.2']
+        self.assertIn('<dt>Affected</dt><dd class=""><div>&gt;= 1.0, &lt; 1.4</div><div>&gt;= 2.0, &lt; 2.2</div></dd>',
+                      build.render_detail(t))
+
+    def test_one_range_stays_beside_its_label(self):
+        self.assertIn('<div class="srow"><dt>Affected</dt><dd class="">f-affected</dd></div>', build.render_detail(template()))
+
+
+class OwnPageReference(unittest.TestCase):
+    def test_the_page_does_not_list_itself(self):
+        t = template(); t['info']['references'] = ['https://vulnerabletarget.com/VT-2025-1', 'https://f.test/x']
+        refs = build.render_detail(t).split('id="references"')[1].split('</section>')[0]
+        self.assertEqual(hrefs(refs), ['https://f.test/x'])
+        t['info']['references'] = ['https://vulnerabletarget.com/vt-2025-1/']
+        self.assertNotIn('id="references"', build.render_detail(t))
+
+
+class SpokenLinkNames(unittest.TestCase):
+    def test_id_and_name_are_separate_words(self):
+        other = template(); other['id'] = 'vt-2025-2'
+        page = build.render_detail(template(), related=[other], older=other)
+        names = [re.sub(r'<[^>]+>', '', a) for a in re.findall(r'<a [^>]*href="\.\./VT-2025-2/">(.*?)</a>', page)]
+        self.assertEqual(names, ['VT-2025-2 f-name', 'Older lab VT-2025-2 f-name'])
+
+
 def fuzz_template():
     """The contract template plus the optional fields it leaves out."""
     t = template()
@@ -259,7 +286,7 @@ class PocFiles(unittest.TestCase):   # T8
         self.assertIn(f'Semgrep rule: <a href="{base}rule.yaml">rule.yaml</a>', page)
         self.assertIn(f'Burp Bambda: <a href="{base}f.bambda">f.bambda</a>', page)
         self.assertIn(f'other: <a href="{base}x.txt">x.txt</a>', page)
-        self.assertIn('Nuclei detection: <code class="nuc">f-nuclei.yaml</code>', page)
+        self.assertIn(f'Nuclei detection: <a href="{base}f-nuclei.yaml">f-nuclei.yaml</a>', page)
 
     def test_no_link_without_a_folder_or_for_a_path(self):
         t = template(); del t['category']; t['poc']['semgrep'] = ['rule.yaml']
