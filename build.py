@@ -73,7 +73,7 @@ NEW_DAYS = 30   # "New" badge window, relative to the build date (CI rebuilds on
 BUILD_DATE = __import__('datetime').date.today()
 ISSUES = 'https://github.com/HappyHackingSpace/vt-templates/issues/new'
 
-STEP_NO = r'^\s*\d+[.)]\s*'   # the list numbers the steps, so a number in the text is dropped
+STEP_NO = r'^\s*\d+[.)]\s+'   # the list numbers the steps, so a number in the text is dropped
 
 def findings_of(t):
     """The findings of a lab. Older templates hold a single finding without a list."""
